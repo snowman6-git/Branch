@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<title>문서 타입 아이콘 시안</title>
+<style>
+  .cell .fig img, .cell .badge img { color: #44403c; }
+  body { margin: 0; background: #f6f4ef; font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif; color: #1c1917; }
+  .sheet { max-width: 980px; margin: 0 auto; padding: 36px 24px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.lead { color: #78716a; font-size: 13px; margin: 0 0 28px; }
+  h2 { font-size: 12px; letter-spacing: .14em; color: #a8a29e; text-transform: uppercase; margin: 34px 0 12px; padding-bottom: 8px; border-bottom: 1px solid #e6e1d8; }
+  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .cell { background: #fff; border: 1px solid #e6e1d8; border-radius: 16px; padding: 22px 16px 16px; text-align: center; }
+  .cell .fig { display: flex; align-items: center; justify-content: center; gap: 18px; margin-bottom: 12px; }
+  .cell .fig img { width: 42px; height: 42px; color: #44403c; }
+  .cell .fig .badge img { width: 20px; height: 20px; }
+  .cell .badge { width: 36px; height: 36px; border-radius: 10px; background: #ece8e0; display: grid; place-items: center; box-shadow: inset 0 0 0 1px #ddd6ca; }
+  .cell .n { font-family: ui-monospace, monospace; font-size: 10px; font-weight: 700; color: #b45309; letter-spacing: .1em; }
+  .cell .label { font-size: 14px; font-weight: 700; margin-top: 3px; }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <h1>문서 타입 아이콘 시안</h1>
+    <p class="lead">루트 · 브랜치 · 포크 각각 3안 — 1:1 인라인 배지 사이즈(20px)와 정면 42px 모두 표시</p>
+
+    <h2>루트 (root)</h2>
+    <div class="row">
+      <div class="cell"><div class="n">R1</div><div class="fig"><img src="doc-icons/root-1.svg"></img><span class="badge"><img src="doc-icons/root-1.svg"></img></span></div><div class="label">봉우리</div></div>
+      <div class="cell"><div class="n">R2</div><div class="fig"><img src="doc-icons/root-2.svg"></img><span class="badge"><img src="doc-icons/root-2.svg"></img></span></div><div class="label">기둥</div></div>
+      <div class="cell"><div class="n">R3</div><div class="fig"><img src="doc-icons/root-3.svg"></img><span class="badge"><img src="doc-icons/root-3.svg"></img></span></div><div class="label">깃발</div></div>
+    </div>
+
+    <h2>브랜치 (branch)</h2>
+    <div class="row">
+      <div class="cell"><div class="n">B1</div><div class="fig"><img src="doc-icons/branch-1.svg"></img><span class="badge"><img src="doc-icons/branch-1.svg"></img></span></div><div class="label">가지 점</div></div>
+      <div class="cell"><div class="n">B2</div><div class="fig"><img src="doc-icons/branch-2.svg"></img><span class="badge"><img src="doc-icons/branch-2.svg"></img></span></div><div class="label">계단</div></div>
+      <div class="cell"><div class="n">B3</div><div class="fig"><img src="doc-icons/branch-3.svg"></img><span class="badge"><img src="doc-icons/branch-3.svg"></img></span></div><div class="label">나무</div></div>
+    </div>
+
+    <h2>포크 (fork)</h2>
+    <div class="row">
+      <div class="cell"><div class="n">F1</div><div class="fig"><img src="doc-icons/fork-1.svg"></img><span class="badge"><img src="doc-icons/fork-1.svg"></img></span></div><div class="label">Y 분기</div></div>
+      <div class="cell"><div class="n">F2</div><div class="fig"><img src="doc-icons/fork-2.svg"></img><span class="badge"><img src="doc-icons/fork-2.svg"></img></span></div><div class="label">곡선 분기</div></div>
+      <div class="cell"><div class="n">F3</div><div class="fig"><img src="doc-icons/fork-3.svg"></img><span class="badge"><img src="doc-icons/fork-3.svg"></img></span></div><div class="label">접합 노드</div></div>
+    </div>
+  </div>
+</body>
+</html>

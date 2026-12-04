@@ -1,0 +1,6 @@
+/* 글로벌 스타일시트 — 4개 파일로 분할 (tokens → layout → components → views).
+   파일 순서 = 캐스케이드 순서. 새 스타일은 해당 파일에 추가. */
+@import './styles/tokens.css';
+@import './styles/layout.css';
+@import './styles/components.css';
+@import './styles/views.css';

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="계층 스택">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fb923c"/>
+      <stop offset="1" stop-color="#c2410c"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#g)"/>
+  <g fill="#fff"><rect x="20" y="12" width="24" height="7" rx="3.5"/><rect x="15" y="28.5" width="34" height="7" rx="3.5"/><rect x="10" y="45" width="44" height="7" rx="3.5"/></g>
+</svg>

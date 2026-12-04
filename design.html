@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Branch: Design Mockup</title>
+
+<script>try{if(localStorage.getItem('branch-theme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
+<style>  @font-face {
+    font-family: "Maplestory";
+    src: url("fonts/MapleStory-Light.woff2") format("woff2");
+    font-weight: 300;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "Maplestory";
+    src: url("fonts/MapleStory-Bold.woff2") format("woff2");
+    font-weight: 700;
+    font-display: swap;
+  }
+  :root {
+    --paper: #f6f4ef;
+    --surface: #ffffff;
+    --ink: #1c1917;
+    --ink-2: #44403c;
+    --muted: #78716a;
+    --muted-2: #a8a29e;
+    --line: #e6e1d8;
+    --line-soft: #ece8e0;
+    --sidebar: #171412;
+    --sidebar-line: rgba(255,255,255,.09);
+    --sidebar-muted: #8a827a;
+    --accent: #c2410c;
+    --accent-hover: #9a3412;
+    --accent-soft: #ffedd5;
+    --accent-soft-btn: #fdf3ea;
+    --sky: #0369a1;
+    --sky-soft: #e0f2fe;
+    --sky-border: #bae6fd;
+    --topbar-bg: rgba(246,244,239,.85);
+    --blockquote-bg: #fdf1e7;
+    --blockquote-text: #5f3a1d;
+    --blockquote-who: #a16207;
+    --table-head-bg: #f1ede6;
+    --code-bg: #efece5;
+    --code-border: #e3ddd2;
+    --code-text: #7c2d12;
+    --pre-bg: #201b17;
+    --pre-border: #322b24;
+    --selected-bg: #fdf6ef;
+    --scroll-thumb: rgba(0,0,0,.18);
+    --radius: 12px;
+    --font: "Maplestory", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --serif: "Maplestory", serif;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  [data-theme="dark"] {
+    --paper: #16130f;
+    --surface: #211c16;
+    --ink: #ece7e0;
+    --ink-2: #d6cfc5;
+    --muted: #9a8f84;
+    --muted-2: #6e655c;
+    --line: #2d2822;
+    --line-soft: #262119;
+    --sidebar: #0d0a08;
+    --sidebar-line: rgba(255,255,255,.07);
+    --sidebar-muted: #7d756c;
+    --accent: #fb923c;
+    --accent-hover: #fdba74;
+    --accent-soft: rgba(251,146,60,.16);
+    --accent-soft-btn: rgba(251,146,60,.12);
+    --sky: #7dd3fc;
+    --sky-soft: rgba(125,211,252,.13);
+    --sky-border: rgba(125,211,252,.28);
+    --topbar-bg: rgba(22,19,15,.85);
+    --blockquote-bg: rgba(251,146,60,.08);
+    --blockquote-text: #ddd3c6;
+    --blockquote-who: #fdba74;
+    --table-head-bg: #262019;
+    --code-bg: #262019;
+    --code-border: #382e23;
+    --code-text: #fdba74;
+    --pre-bg: #0f0c09;
+    --pre-border: #262019;
+    --selected-bg: rgba(251,146,60,.08);
+    --scroll-thumb: rgba(255,255,255,.18);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    font-family: var(--font);
+    background: var(--paper);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    transition: background .25s, color .25s;
+  }
+  ::selection { background: var(--accent-soft); color: var(--accent); }
+  /* ---------- layout ---------- */
+  .app { display: grid; grid-template-columns: 310px 1fr; height: 100vh; }
+  /* ---------- sidebar ---------- */
+  .sidebar {
+    background: var(--sidebar);
+    color: #e7e2db;
+    display: flex; flex-direction: column;
+    border-right: 1px solid var(--sidebar-line);
+    min-height: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; padding: 20px 20px 18px; }
+  .brand-mark {
+    width: 38px; height: 38px; border-radius: 11px;
+    object-fit: cover; flex-shrink: 0; display: block;
+    box-shadow: 0 4px 14px rgba(234,88,12,.35);
+  }
+  .brand-name { font-size: 17px; font-weight: 700; color: #fff; letter-spacing: -.02em; }
+  .brand-sub { font-size: 10.5px; color: var(--sidebar-muted); letter-spacing: .08em; text-transform: uppercase; margin-top: 1px; }
+  .search-btn {
+    display: flex; align-items: center; gap: 9px;
+    margin: 0 16px 18px; padding: 10px 12px;
+    background: rgba(255,255,255,.055);
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 10px; color: var(--sidebar-muted);
+    font-family: var(--font); font-size: 13px; cursor: pointer;
+    transition: background .15s, border-color .15s;
+    text-align: left;
+  }
+  .search-btn:hover { background: rgba(255,255,255,.09); border-color: rgba(255,255,255,.18); }
+  .search-btn .kbd {
+    margin-left: auto; font-family: var(--mono); font-size: 10.5px;
+    padding: 2px 6px; border-radius: 5px;
+    background: rgba(255,255,255,.09); color: #a8a29e;
+    border: 1px solid rgba(255,255,255,.08);
+  }
+  .content::-webkit-scrollbar { width: 8px; }
+  .content::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 8px; }
+  .badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 20px; height: 20px; min-width: 20px;
+    padding: 0; border-radius: 5px; font-size: 0; line-height: 1;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .badge svg { width: 11px; height: 11px; display: block; }
+  .badge.root   { color: #d6cfc4; border: 1px solid rgba(255,255,255,.22); }
+  .badge.branch { color: #7dd3fc; border: 1px solid rgba(125,211,252,.35); }
+  .badge.fork   { color: #fda55a; border: 1px solid rgba(253,165,90,.4); }
+  .badge-light {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 24px; min-width: 24px;
+    padding: 0; border-radius: 7px; font-size: 0; line-height: 1;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .badge-light svg { width: 12px; height: 12px; display: block; }
+  .badge-light.root   { background: var(--line-soft); color: var(--muted); border: 1px solid var(--line); }
+  .badge-light.branch { background: var(--sky-soft); color: var(--sky); border: 1px solid var(--sky-border); }
+  .badge-light.fork   { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border, rgba(251,146,60,.4)); }
+  [data-theme="light"] .badge-light.fork, :root .badge-light.fork { border: 1px solid #fed7aa; }
+  .sidebar-foot { display: flex; align-items: center; gap: 11px; padding: 14px 18px; border-top: 1px solid var(--sidebar-line); }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(145deg, #78716a, #44403c); display: grid; place-items: center; font-size: 13px; font-weight: 700; color: #fff; }
+  .foot-name { font-size: 13px; font-weight: 600; color: #e7e2db; line-height: 1.3; }
+  .foot-role { font-size: 11px; color: var(--sidebar-muted); }
+  /* ---------- main ---------- */
+  .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .topbar {
+    height: 62px; flex-shrink: 0;
+    display: flex; align-items: center; gap: 16px;
+    padding: 0 28px;
+    background: var(--topbar-bg);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+    transition: background .25s, border-color .25s;
+  }
+  .crumbs { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; font-size: 13px; }
+  .crumb { color: var(--muted); text-decoration: none; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; transition: color .12s; }
+  .crumb:hover { color: var(--ink); }
+  .crumb.current { color: var(--ink); font-weight: 700; }
+  .crumb-sep { color: var(--muted-2); flex-shrink: 0; }
+  .crumb-prefix { font-size: 11px; font-weight: 700; color: var(--muted-2); letter-spacing: .05em; flex-shrink: 0; }
+  .actions { display: flex; gap: 10px; flex-shrink: 0; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-family: var(--font); font-size: 13px; font-weight: 600;
+    padding: 9px 16px; border-radius: 9px; border: 1px solid transparent;
+    cursor: pointer; transition: all .15s; white-space: nowrap;
+  }
+  .btn-accent { background: var(--accent); color: #fff; box-shadow: 0 2px 10px rgba(194,65,12,.28); }
+  .btn-accent:hover { background: var(--accent-hover); color: #fff; }
+  [data-theme="dark"] .btn-accent { color: #20150a; }
+  .btn-dark { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .btn-dark:hover { opacity: .88; }
+  .icon-btn {
+    width: 38px; height: 38px; border-radius: 9px; display: grid; place-items: center;
+    background: transparent; color: var(--ink-2); border: 1px solid var(--line); cursor: pointer;
+    transition: all .15s;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft-btn); }
+  .icon-btn .ic-sun { display: none; }
+  [data-theme="dark"] .icon-btn .ic-moon { display: none; }
+  [data-theme="dark"] .icon-btn .ic-sun { display: block; }
+  .content { flex: 1; overflow-y: auto; }
+  .layout {
+    max-width: 1080px; margin: 0 auto; padding: 34px 44px 120px;
+    display: grid; grid-template-columns: minmax(0,1fr) 240px; gap: 48px;
+  }
+  /* ---------- article ---------- */
+  .doc-head { padding-bottom: 20px; border-bottom: 1px solid var(--line); margin-bottom: 26px; transition: border-color .25s; }
+  .doc-head h1 {
+    font-family: var(--serif); font-size: 36px; line-height: 1.25; font-weight: 700;
+    letter-spacing: -.02em; color: var(--ink);
+  }
+  .doc-sub { font-size: 14px; color: var(--muted); margin-top: 10px; line-height: 1.65; }
+  .doc-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+  .doc-meta .meta-item { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+  .parent-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 12.5px; font-weight: 600; color: var(--ink-2);
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 999px; padding: 5px 12px 5px 6px; text-decoration: none; cursor: pointer;
+    transition: border-color .12s, background .25s;
+  }
+  .parent-pill:hover { border-color: var(--accent); }
+  .parent-pill .chev { color: var(--muted-2); }
+  .doc-body { font-size: 15.5px; line-height: 1.85; color: var(--ink-2); word-break: keep-all; }
+  .doc-body p { margin-bottom: 18px; }
+  .doc-body h2 {
+    font-family: var(--serif); font-size: 21px; font-weight: 700; letter-spacing: -.01em; line-height: 1.4;
+    margin: 42px 0 12px; color: var(--ink); scroll-margin-top: 80px;
+    border-bottom: 1px solid var(--line); padding-bottom: 10px; transition: border-color .25s;
+  }
+  .doc-body h2 .h2-num { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--accent); margin-right: 10px; letter-spacing: .04em; }
+  .doc-body ul { margin: 0 0 20px; padding-left: 6px; list-style: none; }
+  .doc-body li { position: relative; padding-left: 26px; margin-bottom: 11px; }
+  .doc-body li::before { content: ""; position: absolute; left: 4px; top: .78em; width: 8px; height: 8px; border-radius: 3px; background: var(--accent-soft); border: 1.5px solid var(--accent); }
+  .doc-body code { font-family: var(--mono); font-size: 12.5px; background: var(--code-bg); border: 1px solid var(--code-border); padding: 1.5px 6px; border-radius: 5px; color: var(--code-text); transition: all .25s; }
+  .doc-body pre {
+    background: var(--pre-bg); color: #f2ede6; border-radius: 12px;
+    padding: 18px 22px; margin: 0 0 22px; overflow-x: auto;
+    font-family: var(--mono); font-size: 12.5px; line-height: 1.75;
+    border: 1px solid var(--pre-border); transition: background .25s, border-color .25s;
+  }
+  .doc-body pre .c { color: #8a827a; } .doc-body pre .k { color: #fbbf24; } .doc-body pre .v { color: #86efac; }
+  .doc-body blockquote {
+    margin: 0 0 22px; padding: 16px 20px;
+    border-left: 4px solid var(--accent); background: var(--blockquote-bg);
+    border-radius: 0 12px 12px 0; color: var(--blockquote-text); font-size: 14.5px; line-height: 1.7;
+    transition: background .25s, color .25s;
+  }
+  .doc-body blockquote .who { display: block; margin-top: 8px; font-size: 12px; color: var(--blockquote-who); font-weight: 700; letter-spacing: .03em; }
+  .doc-body table { width: 100%; border-collapse: collapse; margin: 0 0 22px; font-size: 13.5px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; transition: background .25s, border-color .25s; }
+  .doc-body th { background: var(--table-head-bg); color: var(--ink-2); text-align: left; font-size: 11.5px; letter-spacing: .04em; padding: 10px 14px; font-weight: 700; transition: background .25s; }
+  .doc-body td { padding: 11px 14px; border-top: 1px solid var(--line-soft); color: var(--ink-2); transition: border-color .25s; }
+  .doc-body td .ln { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+  .doc-body sup.fn { font-size: 11px; color: var(--accent); font-weight: 700; cursor: pointer; text-decoration: none; }
+  /* ---------- infobox (encyclopedia style) ---------- */
+  .infobox {
+    float: right; width: 232px; margin: 4px 0 18px 24px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 15px 8px; font-size: 12.5px;
+    transition: background .25s, border-color .25s;
+    clear: right;
+  }
+  .infobox-title { font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); padding-bottom: 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+  .infobox-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px dashed var(--line-soft); line-height: 1.45; }
+  .infobox-row:last-child { border-bottom: none; }
+  .infobox-row .ib-label { color: var(--muted); font-size: 11.5px; font-weight: 600; flex-shrink: 0; }
+  .infobox-row .ib-value { color: var(--ink); font-weight: 600; text-align: right; word-break: keep-all; }
+  .infobox-row .ib-value a { color: var(--accent); text-decoration: none; font-weight: 700; }
+  .infobox-row .ib-value a:hover { text-decoration: underline; }
+  .ib-tags { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
+  .ib-tag { font-size: 10.5px; font-weight: 600; color: var(--muted); background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 2.5px 9px; }
+  .ib-sync { display: flex; align-items: center; gap: 7px; margin-top: 4px; padding: 9px 10px 6px; font-size: 11.5px; color: var(--muted); border-top: 1px solid var(--line-soft); }
+  .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 3px rgba(22,163,74,.14); flex-shrink: 0; }
+  /* ---------- references ---------- */
+  .refs { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line); transition: border-color .25s; }
+  .refs-title { font-family: var(--serif); font-size: 14px; font-weight: 700; color: var(--ink); letter-spacing: .04em; margin-bottom: 10px; }
+  .refs ol { padding-left: 22px; font-size: 13px; color: var(--muted); line-height: 2; }
+  .refs li::marker { color: var(--accent); font-weight: 700; font-family: var(--mono); font-size: 11px; }
+  .refs a { color: var(--ink-2); }
+  .classify { margin-top: 20px; padding-top: 14px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .classify .chip { font-size: 11px; font-weight: 600; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; }
+  /* ---------- right rail (TOC) ---------- */
+  .rail { position: sticky; top: 32px; align-self: start; display: flex; flex-direction: column; gap: 14px; }
+  .rail-title { font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 6px; padding: 0 10px 8px; }
+  .toc-list { list-style: none; }
+  .toc-list a {
+    display: flex; align-items: baseline; gap: 10px; text-decoration: none;
+    padding: 7px 10px; border-left: 2px solid var(--line); border-radius: 0 8px 8px 0;
+    color: var(--muted); font-size: 13px; transition: all .12s;
+  }
+  .toc-list a:hover { color: var(--ink); background: var(--surface); border-left-color: var(--muted-2); }
+  .toc-list a.active { color: var(--accent); background: var(--surface); border-left-color: var(--accent); font-weight: 700; }
+  .toc-list .toc-num { font-family: var(--mono); font-size: 10.5px; color: var(--muted-2); flex-shrink: 0; font-weight: 700; }
+  .toc-list a.active .toc-num { color: var(--accent); }
+  .rail-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 15px; transition: background .25s, border-color .25s; }
+  .rail-card .rc-title { font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+  .rail-card.parent { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
+  .rail-card.parent:hover { border-color: var(--accent); }
+  .parent-icon { width: 34px; height: 34px; border-radius: 9px; background: var(--accent-soft-btn); border: 1px solid var(--accent-border, rgba(251,146,60,.4)); display: grid; place-items: center; color: var(--accent); flex-shrink: 0; }
+  .parent-body { flex: 1; min-width: 0; }
+  .parent-body .pb-title { font-size: 13.5px; font-weight: 700; line-height: 1.3; }
+  .parent-body .pb-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  /* ---------- search overlay ---------- */
+  .overlay { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-start; justify-content: center; padding: 12vh 24px 24px; background: rgba(23,20,18,.5); backdrop-filter: blur(3px); opacity: 0; pointer-events: none; transition: opacity .18s; }
+  .overlay.open { opacity: 1; pointer-events: auto; }
+  .search-panel {
+    width: 100%; max-width: 620px; background: var(--surface); border-radius: 16px;
+    border: 1px solid var(--line); box-shadow: 0 24px 80px rgba(23,20,18,.45);
+    overflow: hidden; transform: translateY(-8px) scale(.99); transition: transform .18s;
+  }
+  .overlay.open .search-panel { transform: none; }
+  .search-head { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+  .search-head input { flex: 1; border: none; outline: none; font-family: var(--font); font-size: 17px; color: var(--ink); background: transparent; }
+  .search-head input::placeholder { color: var(--muted-2); }
+  .search-head kbd { font-family: var(--mono); font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); background: var(--paper); border-radius: 5px; padding: 3px 6px; }
+  .search-results { padding: 8px; max-height: 46vh; overflow-y: auto; }
+  .result { display: flex; align-items: center; gap: 13px; padding: 11px 12px; border-radius: 10px; cursor: pointer; }
+  .result.sel, .result:hover { background: var(--selected-bg); }
+  .result .r-icon { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0; background: var(--paper); border: 1px solid var(--line-soft); color: var(--ink-2); }
+  .result .r-body { flex: 1; min-width: 0; }
+  .result .r-title { font-size: 14.5px; font-weight: 700; color: var(--ink); }
+  .result .r-snippet { font-size: 12px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .result mark { background: var(--accent-soft); color: var(--accent); border-radius: 3px; padding: 0 2px; font-weight: 700; }
+  .r-fork { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; border: none; background: transparent; color: var(--muted); cursor: pointer; opacity: 0; transition: all .14s; flex-shrink: 0; }
+  .result:hover .r-fork, .result:focus-within .r-fork { opacity: 1; }
+  .r-fork:hover { background: var(--accent-soft); color: var(--accent); }
+
+  .search-foot { display: flex; gap: 16px; padding: 11px 18px; border-top: 1px solid var(--line); background: var(--paper); font-size: 11px; color: var(--muted); }
+  .search-foot .key { display: inline-flex; align-items: center; gap: 5px; }
+  .search-foot kbd { font-family: var(--mono); border: 1px solid var(--line); background: var(--surface); border-radius: 4px; padding: 1px 5px; font-size: 10px; color: var(--ink-2); }
+  /* ---------- new doc sheet ---------- */
+  .sheet { position: fixed; top: 0; right: 0; bottom: 0; width: 420px; z-index: 55; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px rgba(23,20,18,.18); transform: translateX(100%); transition: transform .28s cubic-bezier(.32,.72,0,1); display: flex; flex-direction: column; }
+  .sheet.open { transform: none; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid var(--line); }
+  .sheet-head h2 { font-size: 18px; font-weight: 700; letter-spacing: -.02em; font-family: var(--serif); }
+  .sheet-body { padding: 24px; flex: 1; overflow-y: auto; }
+  .field { margin-bottom: 22px; }
+  .field label { display: block; font-size: 12.5px; font-weight: 700; color: var(--ink-2); margin-bottom: 8px; letter-spacing: .02em; }
+  .field input[type="text"], .field select {
+    width: 100%; font-family: var(--font); font-size: 14.5px; color: var(--ink);
+    padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); outline: none; transition: border-color .12s, background .25s;
+  }
+  .field input[type="text"]:focus, .field select:focus { border-color: var(--accent); background: var(--surface); }
+  .segmented { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: 11px; padding: 4px; transition: background .25s; }
+  .segmented button { font-family: var(--font); font-size: 13.5px; font-weight: 600; padding: 9px 4px; border: none; background: transparent; border-radius: 8px; color: var(--muted); cursor: pointer; transition: all .12s; }
+  .segmented button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px rgba(28,25,23,.15); font-weight: 700; }
+  .segmented button .mini { display: block; font-size: 9.5px; font-weight: 600; color: var(--muted-2); letter-spacing: .04em; margin-top: 3px; }
+  .segmented button.on .mini { color: var(--accent); }
+  .sheet-preview { background: var(--paper); border: 1px dashed var(--line); border-radius: 11px; padding: 13px 15px; font-size: 12.5px; color: var(--muted); line-height: 1.75; transition: background .25s, border-color .25s; }
+  .sheet-preview .badge-light { margin-right: 6px; vertical-align: middle; }
+  .field-hint { font-size: 11.5px; color: var(--muted-2); line-height: 1.6; margin-top: 8px; }
+  .sheet-foot { display: flex; gap: 10px; padding: 18px 24px; border-top: 1px solid var(--line); background: var(--paper); transition: background .25s; }
+  .sheet-foot .btn-accent { flex: 1; justify-content: center; }
+  .btn-ghost { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  .btn-ghost:hover { border-color: var(--ink-2); color: var(--ink-2); }
+  .x-btn { width: 32px; height: 32px; border-radius: 8px; border: none; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+  .x-btn:hover { background: var(--paper); color: var(--ink); }
+  .backdrop-scrim { position: fixed; inset: 0; z-index: 50; background: rgba(23,20,18,.35); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .backdrop-scrim.open { opacity: 1; pointer-events: auto; }
+  .clearfix::after { content: ""; display: table; clear: both; }
+  /* ---------- views / home ---------- */
+  .view { display: none; }
+  .view.on { display: block; }
+  .view.on.content-full { display: block; }
+  .menu { flex: 1; overflow-y: auto; padding: 2px 12px 12px; min-height: 0; }
+  .menu-item { display: flex; align-items: center; gap: 11px; width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: #cdc6bd; font-family: var(--font); font-size: 13.5px; font-weight: 600; cursor: pointer; text-align: left; transition: all .13s; }
+  .menu-item svg { flex-shrink: 0; }
+  .menu-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+  .menu-item.active { background: rgba(194,65,12,.22); border-color: rgba(234,88,12,.38); color: #fff; }
+  .menu-item.active:hover { background: rgba(194,65,12,.3); }
+  .menu-item.placeholder { color: #6b635b; font-weight: 500; cursor: default; }
+  .menu-item.placeholder:hover { background: transparent; color: #6b635b; }
+  .menu-item.placeholder svg { opacity: .55; }
+  .sidebar-foot { display: flex; align-items: center; gap: 11px; width: 100%; padding: 13px 16px; border: none; border-top: 1px solid var(--sidebar-line); background: transparent; cursor: pointer; text-align: left; transition: background .13s; }
+  .sidebar-foot:hover { background: rgba(255,255,255,.045); }
+  .foot-body { flex: 1; min-width: 0; }
+  .foot-chev { color: var(--sidebar-muted); flex-shrink: 0; }
+  .home { max-width: 1080px; margin: 0 auto; padding: 36px 44px 100px; }
+  .home-hero { padding: 14px 0 26px; border-bottom: 1px solid var(--line); margin-bottom: 24px; transition: border-color .25s; }
+  .home-kicker { font-size: 11px; font-weight: 700; letter-spacing: .16em; color: var(--muted); text-transform: uppercase; }
+  .home-title { font-family: var(--serif); font-size: 46px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; margin: 10px 0 12px; color: var(--ink); word-break: keep-all; }
+  .home-sub { font-size: 15px; color: var(--muted); line-height: 1.7; max-width: 560px; word-break: keep-all; }
+  .home-cta { display: flex; gap: 10px; margin-top: 24px; }
+  /* ---------- stats strip ---------- */
+  .home-stats { display: flex; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 15px; padding: 13px 6px; margin-bottom: 22px; transition: background .25s, border-color .25s; }
+  .home-stat { display: flex; align-items: center; justify-content: center; gap: 10px; flex: 1; min-width: 0; position: relative; padding: 0 8px; }
+  .home-stat + .home-stat::before { content: ''; position: absolute; left: -1px; top: 50%; transform: translateY(-50%); width: 1px; height: 28px; background: var(--line); }
+  .home-stat .badge-light { width: 28px; height: 28px; flex-shrink: 0; }
+  .home-stat .badge-light svg { width: 14px; height: 14px; }
+  .home-stat strong { font-family: var(--mono); font-size: 18px; font-weight: 700; color: var(--ink); line-height: 1; white-space: nowrap; }
+  .home-stat em { font-style: normal; font-size: 11.5px; font-weight: 600; color: var(--muted); white-space: nowrap; letter-spacing: .03em; }
+  .home-stat.total .badge-light { background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
+  .home-stat.total strong { font-size: 19px; }
+  .home-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+  .home-section-title { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 14px; padding-left: 2px; display: flex; align-items: center; gap: 8px; }
+  .home-section-title .hint { font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted-2); font-size: 11px; }
+  .recent-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; transition: background .25s, border-color .25s; }
+  .recent-item { display: flex; align-items: center; gap: 15px; padding: 17px 20px; border-bottom: 1px solid var(--line-soft); cursor: pointer; transition: background .14s; }
+  .recent-item:last-child { border-bottom: none; }
+  .recent-item:hover { background: var(--paper); }
+  .recent-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+  .recent-body strong { font-size: 14.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; line-height: 1.35; }
+  .recent-body small { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.45; }
+  .recent-time { font-size: 12px; color: var(--muted-2); flex-shrink: 0; font-weight: 700; }
+
+  /* ---------- sub views (내 문서 / 프로필 설정) ---------- */
+  .sub-view { max-width: 1080px; margin: 0 auto; padding: 40px 44px 100px; }
+  .sub-view-head { padding-bottom: 20px; border-bottom: 1px solid var(--line); margin-bottom: 22px; transition: border-color .25s; }
+  .sub-view-kicker { font-size: 11px; font-weight: 700; letter-spacing: .16em; color: var(--muted); text-transform: uppercase; }
+  .sub-view-title { font-family: var(--serif); font-size: 33px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; margin: 10px 0 8px; color: var(--ink); word-break: keep-all; }
+  .sub-view-sub { font-size: 14px; color: var(--muted); line-height: 1.6; }
+
+  .sub-view-list { display: flex; flex-direction: column; gap: 10px; }
+  .sub-doc-item { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); cursor: pointer; transition: all .15s; }
+  .sub-doc-item:hover { border-color: var(--accent); box-shadow: 0 8px 24px rgba(28,25,23,.08); transform: translateY(-1px); }
+  .sub-doc-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .sub-doc-body strong { font-size: 14.5px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub-doc-body small { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub-doc-time { font-size: 12px; color: var(--muted-2); flex-shrink: 0; font-weight: 700; }
+
+  .profile-card { display: flex; align-items: center; gap: 16px; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); margin-bottom: 20px; transition: background .25s, border-color .25s; }
+  .profile-avatar { width: 58px; height: 58px; border-radius: 50%; background: linear-gradient(145deg, #78716a, #44403c); color: #fff; display: grid; place-items: center; font-size: 21px; font-weight: 700; }
+  .profile-info { flex: 1; min-width: 0; }
+  .profile-name { font-size: 17px; font-weight: 700; color: var(--ink); line-height: 1.3; }
+  .profile-role { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+  .profile-role-badge { font-size: 11px; font-weight: 700; color: var(--muted); background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; white-space: nowrap; }
+
+  .profile-settings { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; transition: background .25s, border-color .25s; }
+  .profile-setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 17px 20px; border-bottom: 1px solid var(--line-soft); }
+  .profile-setting:last-child { border-bottom: none; }
+  .profile-setting-label { font-size: 14px; font-weight: 700; color: var(--ink-2); }
+  .profile-setting-value { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .profile-toggle { padding: 9px 20px; border-radius: 9px; border: 1px solid var(--line); background: var(--paper); font-family: var(--font); font-size: 12.5px; font-weight: 700; color: var(--ink); cursor: pointer; transition: all .13s; }
+  .profile-toggle:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft-btn); }
+  .origin-card { padding: 12px 15px; border: 1px dashed var(--line); border-radius: 11px; background: var(--paper); font-size: 13.5px; color: var(--ink); font-weight: 700; transition: background .25s, border-color .25s; }
+  @media (max-width: 1080px) {
+    .home-grid { grid-template-columns: 1fr; }
+    .layout { grid-template-columns: 1fr; }
+    .rail { position: static; order: -1; flex-direction: row; flex-wrap: wrap; }
+    .rail-card { flex: 1; min-width: 200px; }
+    .infobox { width: 100%; float: none; margin: 0 0 18px 0; }
+  }
+  @media (max-width: 900px) {
+    .home { padding: 24px 20px 80px; }
+    .home-title { font-size: 34px; }
+    .app { grid-template-columns: 0 1fr; }
+    .sidebar { display: none; }
+    .doc-head h1 { font-size: 26px; }
+    .layout { padding: 24px 20px 80px; }
+  }</style>
+
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="icon-root" viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><line x1="12" y1="8" x2="12" y2="22"/><path d="M5 12H2a10 10 0 0 0 20 0h-3"/></symbol>
+  <symbol id="icon-branch" viewBox="0 0 24 24"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></symbol>
+  <symbol id="icon-fork" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M8.6 6h6.8"/><path d="M6 8.6V14.5a2.5 2.5 0 0 0 2.5 2.5h6.9"/></symbol>
+  <symbol id="icon-layers" viewBox="0 0 24 24"><path d="M12 2 2 8l10 6 10-6-10-6z"/><path d="m2 14 10 6 10-6"/></symbol>
+</svg>
+
+<div class="app">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <img class="brand-mark" src="public/icon.svg" alt="" aria-hidden="true" />
+      <div>
+        <div class="brand-name">브랜치</div>
+        <div class="brand-sub">Branch</div>
+      </div>
+    </div>
+
+    <button class="search-btn" id="openSearch">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+      문서 검색
+      <span class="kbd">⌘K</span>
+    </button>
+
+    <nav class="menu">
+      <button class="menu-item active" data-nav="home">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span>홈</span>
+      </button>
+      <button class="menu-item" data-nav="my-docs">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>
+        <span>내 문서</span>
+      </button>
+      <button class="menu-item placeholder" data-nav="extra" disabled>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>
+        <span>···(추가)</span>
+      </button>
+    </nav>
+
+    <button class="sidebar-foot" id="goProfile" type="button" aria-label="프로필 설정">
+      <div class="avatar">홍</div>
+      <div class="foot-body">
+        <div class="foot-name">홍길동</div>
+        <div class="foot-role">관리자 · 로컬</div>
+      </div>
+      <svg class="foot-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <div class="main">
+    <div class="topbar">
+      <div class="crumbs">
+        <span class="crumb-prefix" id="crumbPrefix">브랜치</span>
+        <span id="crumbHome" style="display:contents;"><strong class="crumb current" id="crumbHomeName" style="font-weight:700;">홈</strong></span>
+        <span id="crumbDoc" style="display:none;">
+          <a class="crumb">서비스 가이드</a>
+          <svg class="crumb-sep" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <a class="crumb">브랜치 정책</a>
+          <svg class="crumb-sep" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span class="crumb current">브랜치 정책 개정안</span>
+        </span>
+      </div>
+      <div class="actions">
+        <button class="icon-btn" id="themeToggle" aria-label="다크모드 전환" title="다크모드 전환">
+          <svg class="ic-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="ic-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="6.34" y2="17.66"/><line x1="17.66" y1="6.34" x2="19.07" y2="4.93"/></svg>
+        </button>
+        <button class="btn btn-accent" id="forkBtn" style="display:none;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M8.6 6h6.8"/><path d="M6 8.6V14.5a2.5 2.5 0 0 0 2.5 2.5h6.9"/></svg>
+          포크하기
+        </button>
+        <button class="btn btn-dark" id="openSheet">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          새 문서
+        </button>
+      </div>
+    </div>
+
+
+    <div class="content">
+      <section class="view view-home on" id="viewHome">
+        <div class="home">
+          <div class="home-hero">
+            <div class="home-kicker">브랜치</div>
+            <h1 class="home-title">Home</h1>
+            <div class="home-cta">
+              <button class="btn btn-dark" id="openSheetHome">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                새 문서
+              </button>
+              <button class="btn btn-ghost" id="openSearchHome">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+                문서 검색
+              </button>
+            </div>
+          </div>
+
+          <div class="home-stats">
+            <div class="home-stat total"><span class="badge-light root" aria-label="문서"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-layers"/></svg></span><strong>7</strong><em>문서</em></div>
+            <div class="home-stat"><span class="badge-light root" aria-label="루트"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-root"/></svg></span><strong>2</strong><em>루트</em></div>
+            <div class="home-stat"><span class="badge-light branch" aria-label="브랜치"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-branch"/></svg></span><strong>4</strong><em>브랜치</em></div>
+            <div class="home-stat"><span class="badge-light fork" aria-label="포크"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-fork"/></svg></span><strong>1</strong><em>포크</em></div>
+          </div>
+
+          <div class="home-grid">
+            <div>
+              <div class="home-section-title">최근 수정 <span class="hint">최근 4건</span></div>
+              <div class="recent-card">
+                <div class="recent-item">
+                  <span class="badge-light fork" aria-label="포크"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-fork"/></svg></span>
+                  <span class="recent-body"><strong>브랜치 정책 개정안</strong><small>서비스 가이드 / 브랜치 정책</small></span>
+                  <span class="recent-time">3시간 전</span>
+                </div>
+                <div class="recent-item">
+                  <span class="badge-light branch" aria-label="브랜치"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-branch"/></svg></span>
+                  <span class="recent-body"><strong>검색 UX 리서치</strong><small>서비스 가이드 / 브랜치 정책</small></span>
+                  <span class="recent-time">어제 22:14</span>
+                </div>
+                <div class="recent-item">
+                  <span class="badge-light branch" aria-label="브랜치"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-branch"/></svg></span>
+                  <span class="recent-body"><strong>릴리즈 노트</strong><small>서비스 가이드</small></span>
+                  <span class="recent-time">2일 전</span>
+                </div>
+                <div class="recent-item">
+                  <span class="badge-light branch" aria-label="브랜치"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-branch"/></svg></span>
+                  <span class="recent-body"><strong>배포 체크리스트</strong><small>파이프라인 운영</small></span>
+                  <span class="recent-time">3일 전</span>
+                </div>
+              </div>
+            </div>
+            <div>
+              <div class="home-section-title">최근 생성 <span class="hint">최근 4건</span></div>
+              <div class="recent-card">
+                <div class="recent-item">
+                  <span class="badge-light branch" aria-label="브랜치"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-branch"/></svg></span>
+                  <span class="recent-body"><strong>검색 UX 리서치</strong><small>서비스 가이드 / 브랜치 정책</small></span>
+                  <span class="recent-time">1시간 전</span>
+                </div>
+                <div class="recent-item">
+                  <span class="badge-light fork" aria-label="포크"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-fork"/></svg></span>
+                  <span class="recent-body"><strong>브랜치 정책 개정안</strong><small>서비스 가이드 / 브랜치 정책</small></span>
+                  <span class="recent-time">3시간 전</span>
+                </div>
+                <div class="recent-item">
+                  <span class="badge-light branch" aria-label="브랜치"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-branch"/></svg></span>
+                  <span class="recent-body"><strong>릴리즈 노트</strong><small>서비스 가이드</small></span>
+                  <span class="recent-time">2일 전</span>
+                </div>
+                <div class="recent-item">
+                  <span class="badge-light branch" aria-label="브랜치"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-branch"/></svg></span>
+                  <span class="recent-body"><strong>배포 체크리스트</strong><small>파이프라인 운영</small></span>
+                  <span class="recent-time">3일 전</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    <section class="view view-doc" id="viewDoc">
+      <div class="layout">
+        <!-- ===== article ===== -->
+        <article class="article clearfix">
+          <div class="doc-head">
+            <h1>브랜치 정책 개정안</h1>
+            <p class="doc-sub">포크와 브랜치의 차이를 명확히 하고, 포크의 상위문서 추적을 강화하는 개정안이다.</p>
+            <div class="doc-meta">
+              <span class="badge-light fork" aria-label="포크"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-fork"/></svg></span>
+              <a class="parent-pill">
+                <span class="badge badge-light branch" aria-label="브랜치"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-branch"/></svg></span>
+                상위문서 <strong>브랜치 정책</strong>
+                <svg class="chev" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </a>
+              <span class="meta-item">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                3시간 전 수정
+              </span>
+              <span class="meta-item">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                조회 128
+              </span>
+            </div>
+          </div>
+
+          <div class="doc-body">
+            <aside class="infobox">
+              <div class="infobox-title">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                문서 정보
+              </div>
+              <div class="infobox-row"><span class="ib-label">타입</span><span class="ib-value"><span class="badge-light fork" aria-label="포크"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-fork"/></svg></span></span></div>
+              <div class="infobox-row"><span class="ib-label">상위문서</span><span class="ib-value"><a href="#">브랜치 정책</a></span></div>
+              <div class="infobox-row"><span class="ib-label">계층 깊이</span><span class="ib-value">3단</span></div>
+              <div class="infobox-row"><span class="ib-label">하위 문서</span><span class="ib-value">없음</span></div>
+              <div class="infobox-row"><span class="ib-label">태그</span>
+                <span class="ib-value"><span class="ib-tags"><span class="ib-tag">정책</span><span class="ib-tag">가이드</span><span class="ib-tag">릴리즈</span><span class="ib-tag">구조</span></span></span>
+              </div>
+              <div class="infobox-row"><span class="ib-label">수정</span><span class="ib-value">3시간 전</span></div>
+              <div class="infobox-row"><span class="ib-label">조회</span><span class="ib-value">128</span></div>
+              <div class="ib-sync">
+                <span class="sync-dot"></span>
+                상위문서 변경 2건 · 동기화됨
+              </div>
+            </aside>
+
+            <p>
+              이 개정안은 <code>포크</code>와 <code>브랜치</code>의 차이를 명확히 하고, 포크의 상위문서 추적을 강화하는 것을 목표로 한다.
+              기존에는 두 개념을 모두 "하위 문서"로 취급해, 복사한 문서가 원본과 어긋나도 알 수 없던 문제가 있었다.<sup class="fn">[1]</sup>
+            </p>
+
+            <h2 id="sec-01"><span class="h2-num">01</span>배경</h2>
+            <p>
+              서비스 가이드의 전제가 바뀌면서, 하위 문서가 두 종류로 나뉘기 시작했다.
+              하나는 원본을 계속 참조하며 동기화되는 <strong>브랜치</strong>, 다른 하나는 원본과 독립된 <strong>포크</strong>였다.
+              두 문서를 구분하지 않으니 검색과 목록에서 어느 문서가 원본에 묶여 있는지 파악하기 어려웠다.
+            </p>
+
+            <h2 id="sec-02"><span class="h2-num">02</span>개정 규칙</h2>
+            <ul>
+              <li>루트 문서는 항상 1개 이상 존재하며, 상위문서가 없다.</li>
+              <li>브랜치는 상위문서를 유지하며, 상위문서 변경 시 알림을 받는다.</li>
+              <li>포크는 원본의 독립 복사본으로, 상위문서(원본) 추적은 유지한다.</li>
+              <li>계층은 무한 확장하며, 최상위는 반드시 루트로 연결된다. <span class="ln">(포크 → 브랜치 → 루트)</span></li>
+            </ul>
+
+            <h2 id="sec-03"><span class="h2-num">03</span>포크와 브랜치 차이 요약</h2>
+            <table>
+              <thead>
+                <tr><th>구분</th><th>브랜치</th><th>포크</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>상위문서</td><td>있음 — 참조 관계</td><td>있음 — 원본 관계</td></tr>
+                <tr><td>독립성</td><td>원본과 동기화</td><td>원본과 완전히 분리</td></tr>
+                <tr><td>원본 삭제</td><td>상위문서가 폐기되면 함께 정리</td><td>복사본은 그대로 유지</td></tr>
+              </tbody>
+            </table>
+
+            <pre><code><span class="c"># 문서 구조 (계층)</span>
+<span class="k">루트</span>: 서비스 가이드
+  <span class="k">브랜치</span>: 브랜치 정책
+    <span class="k">브랜치</span>: 검색 UX 리서치
+    <span class="k">포크</span>: 브랜치 정책 개정안
+  <span class="k">브랜치</span>: 릴리즈 노트</code></pre>
+
+            <blockquote>
+              포크는 복사가 아니라 연결이다. 독립이 되기 전까지는 원본과 동시에 살아 있다.
+              <span class="who">— 2026-10-04 구조 정리 회의록 <sup class="fn">[2]</sup></span>
+            </blockquote>
+
+            <h2 id="sec-04"><span class="h2-num">04</span>영향 범위</h2>
+            <p>
+              <code>검색 UX 리서치</code>는 이 개정안을 참조하고 있으므로, 규칙 변경 시 이 문서도 함께 검토한다.
+              검색 동작 자체에는 영향을 주지 않는다.
+            </p>
+
+            <section class="refs">
+              <div class="refs-title">참고</div>
+              <ol>
+                <li id="ref-1"><a href="#">2026-10-04 구조 정리 회의록</a> — 포크와 브랜치의 개념 정리</li>
+                <li id="ref-2"><a href="#">서비스 가이드</a> — 계층 정책 원문</li>
+              </ol>
+            </section>
+
+            <div class="classify">
+              <span>분류</span>
+              <span class="chip">정책</span>
+              <span class="chip">가이드</span>
+              <span class="chip">릴리즈</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- ===== right rail: TOC ===== -->
+        <aside class="rail">
+          <div>
+            <div class="rail-title">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.5" y2="6"/><line x1="3" y1="12" x2="3.5" y2="12"/><line x1="3" y1="18" x2="3.5" y2="18"/></svg>
+              목차
+            </div>
+            <ul class="toc-list">
+              <li><a href="#sec-01" class="active"><span class="toc-num">01</span>배경</a></li>
+              <li><a href="#sec-02"><span class="toc-num">02</span>개정 규칙</a></li>
+              <li><a href="#sec-03"><span class="toc-num">03</span>차이 요약</a></li>
+              <li><a href="#sec-04"><span class="toc-num">04</span>영향 범위</a></li>
+            </ul>
+          </div>
+          <a class="rail-card parent">
+            <div class="parent-icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M8.6 6h6.8"/><path d="M6 8.6V14.5a2.5 2.5 0 0 0 2.5 2.5h6.9"/></svg>
+            </div>
+            <div class="parent-body">
+              <div class="pb-title">브랜치 정책</div>
+              <div class="pb-sub">상위문서 · 변경 2건</div>
+            </div>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#a8a29e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="9 18 15 12 9 6"/></svg>
+          </a>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===== MY DOCUMENTS ===== -->
+    <section class="view view-my-docs" id="viewMyDocs">
+      <div class="sub-view">
+        <div class="sub-view-head">
+          <div class="sub-view-kicker">내 문서</div>
+          <h1 class="sub-view-title">내 문서</h1>
+          <p class="sub-view-sub">홍길동 소유의 문서 4건</p>
+        </div>
+        <div class="sub-view-list">
+          <div class="sub-doc-item">
+            <span class="badge-light fork" aria-label="포크"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-fork"/></svg></span>
+            <div class="sub-doc-body"><strong>브랜치 정책 개정안</strong><small>서비스 가이드 / 브랜치 정책</small></div>
+            <span class="sub-doc-time">3시간 전</span>
+          </div>
+          <div class="sub-doc-item">
+            <span class="badge-light branch" aria-label="브랜치"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-branch"/></svg></span>
+            <div class="sub-doc-body"><strong>검색 UX 리서치</strong><small>서비스 가이드 / 브랜치 정책</small></div>
+            <span class="sub-doc-time">어제 22:14</span>
+          </div>
+          <div class="sub-doc-item">
+            <span class="badge-light branch" aria-label="브랜치"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-branch"/></svg></span>
+            <div class="sub-doc-body"><strong>릴리즈 노트</strong><small>서비스 가이드</small></div>
+            <span class="sub-doc-time">2일 전</span>
+          </div>
+          <div class="sub-doc-item">
+            <span class="badge-light branch" aria-label="브랜치"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-branch"/></svg></span>
+            <div class="sub-doc-body"><strong>배포 체크리스트</strong><small>파이프라인 운영</small></div>
+            <span class="sub-doc-time">3일 전</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== PROFILE ===== -->
+    <section class="view view-profile" id="viewProfile">
+      <div class="sub-view">
+        <div class="sub-view-head">
+          <div class="sub-view-kicker">프로필 설정</div>
+          <h1 class="sub-view-title">프로필 설정</h1>
+          <p class="sub-view-sub">홍길동 · 관리자 · 로컬 계정</p>
+        </div>
+        <div class="profile-card">
+          <div class="profile-avatar">홍</div>
+          <div class="profile-info">
+            <div class="profile-name">홍길동</div>
+            <div class="profile-role">관리자 · 로컬</div>
+          </div>
+          <span class="profile-role-badge">관리자</span>
+        </div>
+        <div class="profile-settings">
+          <div class="profile-setting">
+            <span class="profile-setting-label">테마</span>
+            <button class="profile-toggle" id="profileThemeToggle" type="button">라이트</button>
+          </div>
+          <div class="profile-setting">
+            <span class="profile-setting-label">알림</span>
+            <span class="profile-setting-value">받기로 설정됨</span>
+          </div>
+          <div class="profile-setting">
+            <span class="profile-setting-label">언어</span>
+            <span class="profile-setting-value">한국어</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+</div>
+
+<!-- ============ SEARCH OVERLAY ============ -->
+<div class="overlay" id="searchOverlay">
+  <div class="search-panel">
+    <div class="search-head">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c2410c" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+      <input type="text" value="브랜치" placeholder="문서, 상위문서, 태그 검색…" id="searchInput">
+      <kbd>ESC</kbd>
+    </div>
+    <div class="search-results">
+      <div class="result sel">
+        <div class="r-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="6" cy="18" r="3"/></svg></div>
+        <div class="r-body">
+          <div class="r-title"><mark>브랜치</mark> 정책 개정안</div>
+          <div class="r-snippet">서비스 가이드 / <mark>브랜치</mark> 정책 / 포크</div>
+        </div>
+        <button class="r-fork" type="button" data-doc-title="브랜치 정책 개정안" aria-label="포크하기">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-fork"/></svg>
+        </button>
+        <span class="badge badge-light fork" aria-label="포크"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-fork"/></svg></span>
+      </div>
+      <div class="result">
+        <div class="r-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="6" cy="18" r="3"/></svg></div>
+        <div class="r-body">
+          <div class="r-title"><mark>브랜치</mark> 정책</div>
+          <div class="r-snippet">서비스 가이드 / 상위문서가 루트</div>
+        </div>
+        <button class="r-fork" type="button" data-doc-title="브랜치 정책" aria-label="포크하기">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-fork"/></svg>
+        </button>
+        <span class="badge badge-light branch" aria-label="브랜치"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-branch"/></svg></span>
+      </div>
+      <div class="result">
+        <div class="r-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="6" cy="18" r="3"/></svg></div>
+        <div class="r-body">
+          <div class="r-title"><mark>브랜치</mark> 구조 설계</div>
+          <div class="r-snippet">파이프라인 운영 / 루트</div>
+        </div>
+        <button class="r-fork" type="button" data-doc-title="브랜치 구조 설계" aria-label="포크하기">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-fork"/></svg>
+        </button>
+        <span class="badge badge-light root" aria-label="루트"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-root"/></svg></span>
+      </div>
+      <div class="result">
+        <div class="r-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="6" cy="18" r="3"/></svg></div>
+        <div class="r-body">
+          <div class="r-title">검색 <mark>UX</mark> 리서치</div>
+          <div class="r-snippet">서비스 가이드 / <mark>브랜치</mark> 정책 / 3시간 전 수정</div>
+        </div>
+        <button class="r-fork" type="button" data-doc-title="검색 UX 리서치" aria-label="포크하기">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-fork"/></svg>
+        </button>
+        <span class="badge badge-light branch" aria-label="브랜치"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-branch"/></svg></span>
+      </div>
+    </div>
+    <div class="search-foot">
+      <span class="key"><kbd>↑↓</kbd> 이동</span>
+      <span class="key"><kbd>↵</kbd> 열기</span>
+      <span class="key"><kbd>esc</kbd> 닫기</span>
+      <span style="margin-left:auto;">15건 중 4건</span>
+    </div>
+  </div>
+</div>
+<div class="backdrop-scrim" id="searchScrim"></div>
+
+<!-- ============ NEW DOC SHEET ============ -->
+<div class="backdrop-scrim" id="sheetScrim"></div>
+<aside class="sheet" id="sheet">
+  <div class="sheet-head">
+    <h2 id="sheetTitle">새 문서</h2>
+    <button class="x-btn" id="closeSheet" aria-label="닫기">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <div class="sheet-body">
+    <div class="field">
+      <label for="docName" id="titleLabel">제목</label>
+      <input type="text" id="docName" placeholder="예: 포크 정책">
+    </div>
+    <div class="field" id="parentField">
+      <label for="parentSelect">상위문서</label>
+      <select id="parentSelect">
+        <option value="">(최상위 — 루트)</option>
+        <option>서비스 가이드</option>
+        <option>브랜치 정책</option>
+        <option>검색 UX 리서치</option>
+        <option>릴리즈 노트</option>
+        <option>브랜치 정책 개정안</option>
+      </select>
+      <p class="field-hint">상위문서를 고르면 브랜치가, 비우면 루트가 돼요. 포크는 원본의 별도 복사본이에요.</p>
+    </div>
+    <div class="field" id="originField" style="display:none;">
+      <label>원본 (읽기 전용)</label>
+      <div class="origin-card" id="originValue">브랜치 정책 개정안</div>
+      <p class="field-hint">포크는 원본과 분리되지만, 원본 추적은 유지해요.</p>
+    </div>
+    <div class="field">
+      <label>미리보기</label>
+      <div class="sheet-preview" id="sheetPreview"></div>
+    </div>
+  </div>
+  <div class="sheet-foot">
+    <button class="btn btn-dark" id="closeSheet2">취소</button>
+    <button class="btn btn-accent">생성</button>
+  </div>
+</aside>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  // ====== theme ======
+  const themeToggle = $('themeToggle');
+  themeToggle.addEventListener('click', () => {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    document.documentElement.dataset.theme = dark ? '' : 'dark';
+    try { localStorage.setItem('branch-theme', dark ? 'light' : 'dark'); } catch (e) {}
+  });
+
+  // ====== view state (home / doc) ======
+  const currentTitle = '브랜치 정책 개정안';
+  const state = { view: 'home', sheetMode: 'new' };
+  const forkBtn = $('forkBtn');
+  const crumbPrefix = $('crumbPrefix');
+  const crumbHome = $('crumbHome');
+  const crumbHomeName = $('crumbHomeName');
+  const crumbDoc = $('crumbDoc');
+  const menuItems = document.querySelectorAll('.menu-item');
+
+  function setView(v) {
+    state.view = v;
+    $('viewHome').classList.toggle('on', v === 'home');
+    $('viewDoc').classList.toggle('on', v === 'doc');
+    $('viewMyDocs').classList.toggle('on', v === 'my-docs');
+    $('viewProfile').classList.toggle('on', v === 'profile');
+    menuItems.forEach((m) => {
+      const active = m.dataset.nav === v || (v === 'doc' && m.dataset.nav === 'home');
+      m.classList.toggle('active', active);
+    });
+    const isDoc = v === 'doc';
+    crumbHome.style.display = isDoc ? 'none' : 'contents';
+    crumbDoc.style.display = isDoc ? 'contents' : 'none';
+    crumbPrefix.textContent = isDoc ? '계층' : '브랜치';
+    crumbHomeName.textContent = v === 'home' ? '홈' : v === 'my-docs' ? '내 문서' : '프로필 설정';
+    forkBtn.style.display = isDoc ? '' : 'none';
+    if (v === 'profile') syncProfileTheme();
+  }
+
+  menuItems.forEach((m) => {
+    if (m.dataset.nav === 'extra') return;
+    m.addEventListener('click', () => setView(m.dataset.nav));
+  });
+
+  $('goProfile').addEventListener('click', () => setView('profile'));
+
+  // my-docs items / home recent items → doc view
+  document.querySelectorAll('.recent-item, .sub-doc-item').forEach((el) => {
+    el.addEventListener('click', () => setView('doc'));
+  });
+
+  // profile theme toggle
+  const profileThemeToggle = $('profileThemeToggle');
+  function syncProfileTheme() {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    profileThemeToggle.textContent = dark ? '다크' : '라이트';
+  }
+  profileThemeToggle.addEventListener('click', () => {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    document.documentElement.dataset.theme = dark ? '' : 'dark';
+    try { localStorage.setItem('branch-theme', dark ? 'light' : 'dark'); } catch (e) {}
+    syncProfileTheme();
+  });
+
+  // ====== search overlay ======
+  const openSearch = () => { $('searchOverlay').classList.add('open'); $('searchScrim').classList.add('open'); setTimeout(()=>$('searchInput').focus(),60); };
+  const closeSearch = () => { $('searchOverlay').classList.remove('open'); $('searchScrim').classList.remove('open'); };
+  $('openSearch').addEventListener('click', openSearch);
+  $('openSearchHome').addEventListener('click', openSearch);
+  $('searchScrim').addEventListener('click', closeSearch);
+
+  // ====== new doc / fork sheet ======
+  const sheet = $('sheet');
+  const sheetScrim = $('sheetScrim');
+  const sheetTitle = $('sheetTitle');
+  const titleLabel = $('titleLabel');
+  const docName = $('docName');
+  const parentField = $('parentField');
+  const parentSel = $('parentSelect');
+  const originField = $('originField');
+  const originValue = $('originValue');
+  const previewEl = $('sheetPreview');
+
+  function currentType() {
+    if (state.sheetMode === 'fork') return '포크';
+    return parentSel.value === '' ? '루트' : '브랜치';
+  }
+
+  function currentParentOrOrigin() {
+    return state.sheetMode === 'fork' ? originValue.textContent : parentSel.value;
+  }
+
+  function renderPreview() {
+    const type = currentType();
+    const parent = currentParentOrOrigin();
+    previewEl.textContent = '';
+    const badge = document.createElement('span');
+    const iconCls = type === '루트' ? 'root' : type === '브랜치' ? 'branch' : 'fork';
+    badge.className = 'badge-light ' + iconCls;
+    badge.setAttribute('aria-label', type);
+    badge.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#icon-' + iconCls + '"/></svg>';
+    const line1 = document.createElement('div');
+    line1.appendChild(badge);
+    if (type === '루트') {
+      line1.appendChild(document.createTextNode('최상위 문서가 생성됩니다.'));
+    } else {
+      const strong = document.createElement('strong');
+      strong.textContent = parent;
+      line1.appendChild(strong);
+      line1.appendChild(document.createTextNode(type === '브랜치' ? '의 하위 문서로 생성됩니다.' : '의 독립 복사본으로 생성됩니다.'));
+    }
+    const line2 = document.createElement('div');
+    line2.textContent = type === '루트'
+      ? '최상위 문서이므로 상위문서가 없습니다.'
+      : type === '브랜치'
+        ? '상위문서를 유지하며, 변경 시 알림을 받습니다.'
+        : '원본과 분리되며, 원본 추적은 유지됩니다.';
+    previewEl.appendChild(line1);
+    previewEl.appendChild(line2);
+  }
+
+  function openSheet(mode, origin) {
+    state.sheetMode = mode;
+    const isFork = mode === 'fork';
+    sheetTitle.textContent = isFork ? '포크하기' : '새 문서';
+    titleLabel.textContent = isFork ? '포크 제목' : '제목';
+    parentField.style.display = isFork ? 'none' : '';
+    originField.style.display = isFork ? '' : 'none';
+    if (isFork) {
+      const src = origin || currentTitle;
+      docName.value = src + ' (포크)';
+      originValue.textContent = src;
+    } else {
+      docName.value = '';
+      parentSel.value = state.view === 'doc' ? currentTitle : '';
+    }
+    renderPreview();
+    sheet.classList.add('open');
+    sheetScrim.classList.add('open');
+    setTimeout(() => docName.focus(), 160);
+  }
+  const closeSheet = () => { sheet.classList.remove('open'); sheetScrim.classList.remove('open'); };
+
+  $('openSheet').addEventListener('click', () => openSheet('new'));
+  $('openSheetHome').addEventListener('click', () => openSheet('new'));
+  forkBtn.addEventListener('click', () => openSheet('fork', currentTitle));
+  $('closeSheet').addEventListener('click', closeSheet);
+  $('closeSheet2').addEventListener('click', closeSheet);
+  sheetScrim.addEventListener('click', closeSheet);
+  parentSel.addEventListener('change', renderPreview);
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('searchOverlay').classList.contains('open') ? closeSearch() : openSearch(); }
+    if (e.key === 'Escape') { closeSearch(); closeSheet(); }
+  });
+
+  // ====== search results ======
+  document.querySelectorAll('.result').forEach((r) => {
+    r.addEventListener('click', () => {
+      document.querySelectorAll('.result').forEach((x) => x.classList.remove('sel'));
+      r.classList.add('sel');
+    });
+  });
+  document.querySelectorAll('.r-fork').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeSearch();
+      openSheet('fork', btn.dataset.docTitle);
+    });
+  });
+
+  // ====== TOC active state ======
+  const tocLinks = document.querySelectorAll('.toc-list a');
+  tocLinks.forEach((a) => {
+    a.addEventListener('click', () => {
+      tocLinks.forEach((x) => x.classList.remove('active'));
+      a.classList.add('active');
+    });
+  });
+
+  setView('home');
+</script>
+</body>
+</html>
