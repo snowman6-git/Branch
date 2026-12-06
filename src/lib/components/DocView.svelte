@@ -1,19 +1,21 @@
 <script lang="ts">
   import { slide, fade, scale } from 'svelte/transition';
   import SvelteMarkdown from '@humanspeak/svelte-markdown';
-  import { Pencil, Layers, Clock, Eye, List, GitFork, ChevronRight, ChevronDown, Anchor, GitBranch, History, Lock, Unlock, Trash2, KeyRound, Globe, Users, BookOpen, ImagePlus, LoaderCircle, Bold, Italic, Code, Heading2, Quote, Superscript, Link, X, AlertTriangle } from 'lucide-svelte';
+  import { Pencil, Layers, Clock, Eye, List, ChevronRight, ChevronDown, Anchor, GitBranch, History, Lock, Unlock, Trash2, KeyRound, Globe, Users, BookOpen, ImagePlus, LoaderCircle, Bold, Italic, Code, Heading2, Quote, Superscript, Link, X, AlertTriangle } from 'lucide-svelte';
   import Badge from './Badge.svelte';
   import GroupPicker from './GroupPicker.svelte';
-  import { docByTitle, updateDoc, fetchDocHistory, updateDocHistoryEntry, rollbackRevision, store, deleteDoc, unlockDoc, setDocPassword, removeDocPassword, fetchGroups, uploadImage, onSSEEvent, fetchDiff, DocConflictError, type DiffLine, startPresence, stopPresence, getPresence, sendEditRequest, sendEditingState, sendEditResponse, sendTyping, onEditRequest, onEditResponse, onTyping, type PresenceUser, type EditRequestEvent, type EditResponseEvent, type TypingEvent } from '../store.svelte';
+  import { docByTitle, updateDoc, fetchDocHistory, updateDocHistoryEntry, rollbackRevision, store, deleteDoc, unlockDoc, setDocPassword, removeDocPassword, fetchGroups, uploadImage, onSSEEvent, fetchDiff, DocConflictError, fetchJson, startPresence, stopPresence, getPresence, onPresenceUpdate, sendEditRequest, sendEditingState, sendEditResponse, sendTyping, onEditRequest, onEditResponse, onTyping, fetchDocViewers, type DiffLine, type PresenceUser, type EditRequestEvent, type EditResponseEvent, type TypingEvent } from '../store.svelte';
   import { topLevelTitle } from '../hierarchy';
-  import Avatar from './Avatar.svelte';
-  import PrimaryGroupBadge from './PrimaryGroupBadge.svelte';
+  import { escapeHtml } from '../highlight';
+  import ProfileIdentity from './ProfileIdentity.svelte';
   import MarkdownLink from './MarkdownLink.svelte';
   import CodeBlock from './CodeBlock.svelte';
+  import ImageBlock from './ImageBlock.svelte';
   import { markedFootnote } from '@humanspeak/svelte-markdown/extensions';
   import FootnoteRef from './FootnoteRef.svelte';
   import FootnoteSection from './FootnoteSection.svelte';
   import { markedLinkText } from '../linkText';
+  import { preprocessInlineFootnotes, deriveToc } from '../markdown';
   import LinkText from './LinkText.svelte';
   import { hasZalgo, stripZalgo } from '../text';
   import type { Doc, HistoryItem } from '../types';
@@ -129,8 +131,21 @@
   let editing = $state(false);
   let saving = $state(false);
   let error = $state('');
+  // 전체 본문 — store.docs는 metadata-only(summary)라 body만 지연 fetch
+  let fullDocBody = $state<string | null>(null);
+  $effect(() => {
+    const id = doc.id;
+    const ver = doc.version;  // 문서 변경(저장) 시 재조회 트리거
+    if (!id) { fullDocBody = null; return; }
+    let cancelled = false;
+    fetchJson(`/api/docs/${id}`)
+      .then((b) => { if (!cancelled) fullDocBody = b?.doc?.body ?? ''; })
+      .catch(() => { if (!cancelled) fullDocBody = ''; });
+    return () => { cancelled = true; };
+  });
+  const docBody = $derived(fullDocBody ?? doc.body ?? '');
   let draftTitle = $state(doc.title);
-  let draftBody = $state(doc.body);
+  let draftBody = $state(docBody);
   let draftVisibility = $state<'public' | 'password' | 'members'>(doc.visibility);
   let draftPassword = $state('');
   let draftGroups = $state<number[]>(doc.groups.map((g) => g.id));
@@ -165,7 +180,7 @@
   $effect(() => {
     if (!editing) {
       draftTitle = doc.title;
-      draftBody = doc.body;
+      draftBody = docBody;
       draftVisibility = doc.visibility;
       draftPassword = '';
       draftGroups = doc.groups.map((g) => g.id);
@@ -270,6 +285,30 @@
     }
   }
 
+  // ---- 뷰어 — 이 문서를 본 사람들 (수만 표시) ----
+  let viewerCount = $state(0);
+
+  $effect(() => {
+    const id = doc.id;
+    if (doc.locked) {
+      viewerCount = 0;
+      return;
+    }
+    let cancelled = false;
+    fetchDocViewers(id)
+      .then((res) => { if (!cancelled) viewerCount = res.count; })
+      .catch(() => { if (!cancelled) viewerCount = 0; });
+    // 이력/뷰 이벤트 — 뷰어 수 갱신
+    const unsub = onSSEEvent((e) => {
+      if (e.type === 'docs' && e.docId === id) {
+        fetchDocViewers(id)
+          .then((res) => { if (!cancelled) viewerCount = res.count; })
+          .catch(() => {});
+      }
+    });
+    return () => { cancelled = true; unsub(); };
+  });
+
   $effect(() => {
     const id = doc.id;
     historyExpanded = false;
@@ -290,11 +329,16 @@
   });
 
   // ---- 라이브 투게더 presence — 문서/유저가 바뀔 때만 연결, 이탈 시 정리 ----
+  // 잠긴 문서(게스트/미멤버)는 볼 수 없으므로 presence 연결하지 않음 — 표시도 숨김
   let presenceLocal = $state<PresenceUser[]>([]);
   let presenceInitForId = 0;
   let lastUserId = 0;
   $effect(() => {
     const id = doc.id;
+    if (doc.locked) {
+      presenceLocal = [];
+      return;
+    }
     const userId = store.me?.id ?? 0; // 유저 아이디(안정적) — 이름 변경 오인 방지
     const userName = store.me?.name ?? '게스트';
     const needsConnect = presenceInitForId !== id || lastUserId !== userId;
@@ -305,11 +349,15 @@
     presenceInitForId = id;
     lastUserId = userId;
     startPresence(id, userName);
-    const interval = setInterval(() => {
-      presenceLocal = getPresence(id);
-    }, 1000);
+    presenceLocal = getPresence(id);
+    const unsub = onPresenceUpdate((updatedId) => {
+      if (updatedId === id) {
+        presenceLocal = getPresence(id);
+        // 다른 편집자가 편집을 멈췄으면 초안은 유지 (내 초안으로 남음)
+      }
+    });
     return () => {
-      clearInterval(interval);
+      unsub();
       stopPresence();
       presenceInitForId = 0;
       lastUserId = 0;
@@ -325,7 +373,6 @@
   // 편집 요청 — "후에 온 사람이 편집 누르면" 첫 수정중인 사람에게 모달
   function handleModal(accept: boolean) {
     showEditModal = false;
-    editModalAcked = true;
     // 요청자에게 응답 전송
     const requesterId = editRequester?.requesterId;
     const docId = doc.id;
@@ -337,12 +384,19 @@
 
   let editRequester = $state<EditRequestEvent | null>(null);
   let showEditModal = $state(false);
-  let editModalAcked = $state(false);
   // 내가 편집 요청받은 상태 — 수락/거절로 끝나면 edit 모드에 진입
   let editRequestPendingForMe = $state(false);
-  // 다른 사람 타이핑 표시
-  let otherTyping = $state<{ userName: string; text: string } | null>(null);
-  let typingTimeout: any = null;
+  // 요청자 모달 — 이미 수정 중인 유저가 있을 때 표시
+  let showRequestModal = $state(false);
+  let editRequestRequester = $state<PresenceUser | null>(null);
+  let requestTimedOut = $state(false);
+  let requestTimeout: any = null;
+  // 다른 사람 타이핑 — 초안 공유 (마지막 입력이 최신 초안)
+  let myTypingAt = 0;
+  // 다른 사람 타이핑 위치 (가상 커서)
+  let otherCursor = $state<{ position: number; userName: string } | null>(null);
+  let caretTimer: any = null;
+  let caretStyle = $state<{ x: number; y: number } | null>(null);
 
   // 편집 응답 알림 — 거절 시 토스트 표시 (요청자에게)
   let editToast = $state('');
@@ -356,8 +410,8 @@
   // edit_request 이벤트 구독 — 첫 수정중인 사람이 받음
   $effect(() => {
     const unsub = onEditRequest((e) => {
-      // 본인이 수정 중일 때만 모달 표시
-      if (editing && !editModalAcked) {
+      // 본인이 수정 중일 때만 모달 표시 — 모든 edit_request마다 표시
+      if (editing) {
         editRequester = e;
         showEditModal = true;
       }
@@ -368,15 +422,19 @@
   // edit_response 이벤트 구독 — 편집 요청한 사람(내가)이 받음
   $effect(() => {
     const unsub = onEditResponse((e) => {
-      // 거절됨 — 토스트 표시 (진행 중 편집 상태와 무관하게)
+      // 거절됨 — 토스트 표시 + 편집 모드 진입 안 함
+      clearRequestTimeout();
       if (!e.accept) {
         showEditToast(`${e.userName}님이 아직 편집 중이에요`);
         editRequestPendingForMe = false;
+        showRequestModal = false;
+        return;
       }
-      // 내가 요청한 편집이 수락됐는지 확인
-      if (!editing && e.accept) {
+      // 수락됨 — 편집 모드 진입 (요청자가 승인 대기 중이었을 때만)
+      if (editRequestPendingForMe) {
         editRequestPendingForMe = false;
-        startEdit();
+        showRequestModal = false;
+        enterEditMode();
       }
     });
     return () => {
@@ -385,17 +443,30 @@
     };
   });
 
-  // 타이핑 이벤트 구독 — 다른 사람 타이핑 표시
+    // 타이핑 이벤트 구독 — 초안 공유
   $effect(() => {
     const unsub = onTyping((e) => {
-      // 내가 타이핑하는 중이 아니면 다른 사람 타이핑 표시
-      if (!editing && e.text) {
-        otherTyping = { userName: e.userName, text: e.text };
-        if (typingTimeout) clearTimeout(typingTimeout);
-        typingTimeout = setTimeout(() => { otherTyping = null; }, 3000);
+      // 다른 사람이 편집 중일 때 초안을 공유 — 내가 타이핑 중이면 내 초안 유지
+      if (Date.now() - myTypingAt > 100) {
+        if (typeof e.fullDraft === 'string') {
+          draftBody = e.fullDraft;
+          lastSentDraft = e.fullDraft;
+        } else if (e.delta) {
+          // 델타 적용 — 경계 안전하게 클램프
+          const start = Math.max(0, Math.min(e.delta.start, draftBody.length));
+          const end = Math.max(start, Math.min(e.delta.end, draftBody.length));
+          draftBody = draftBody.slice(0, start) + e.delta.insert + draftBody.slice(end);
+          lastSentDraft = draftBody;
+        }
+      }
+      // 가상 커서 — 마지막 입력 위치에 표시, 3초 후 해제
+      if (typeof e.cursor === 'number') {
+        otherCursor = { position: e.cursor, userName: e.userName };
+        if (caretTimer) clearTimeout(caretTimer);
+        caretTimer = setTimeout(() => { otherCursor = null; }, 3000);
       }
     });
-    return () => { unsub(); if (typingTimeout) clearTimeout(typingTimeout); };
+    return () => unsub();
   });
 
   // 내가 편집 시작할 때 edit_request 발신 — 서버가 다른 사람들에게 브로드캐스트
@@ -406,20 +477,89 @@
     sendEditRequest(docId, userName);
   }
 
-  let typingDebounce: any = null;
-  function handleTypingInput() {
-    if (typingDebounce) clearTimeout(typingDebounce);
-    typingDebounce = setTimeout(() => {
-      const docId = doc.id;
-      if (!docId) return;
-      const userName = store.me?.name ?? '사용자';
-      sendTyping(docId, userName, draftBody);
-    }, 500);
+  // 델타 계산 — prev→next 공통 prefix/suffix 제거, 변경 구간만 추출
+  function computeDelta(prev: string, next: string) {
+    const minLen = Math.min(prev.length, next.length);
+    let i = 0;
+    while (i < minLen && prev[i] === next[i]) i++;
+    let j = 0;
+    while (j < Math.min(prev.length - i, next.length - i) &&
+           prev[prev.length - 1 - j] === next[next.length - 1 - j]) j++;
+    return { start: i, end: prev.length - j, insert: next.slice(i, next.length - j) };
   }
 
-  function startEdit() {
+  let lastSentDraft = '';
+  let trailingTimer: any = null;
+  function handleTypingInput() {
+    myTypingAt = Date.now();
+    const docId = doc.id;
+    if (!docId) return;
+    const userName = store.me?.name ?? '사용자';
+    const ta = textareaEl;
+    const cursor = ta ? ta.selectionStart : draftBody.length;
+    // 즉시 전송 — 변경 사항(델타)만 (서버 100ms 스로틀이 flood 방지)
+    const delta = computeDelta(lastSentDraft, draftBody);
+    sendTyping(docId, userName, delta, cursor);
+    lastSentDraft = draftBody;
+    // 입력이 멈추면 마지막 이벤트 보장 — fullDraft 전송으로 수렴
+    if (trailingTimer) clearTimeout(trailingTimer);
+    trailingTimer = setTimeout(() => {
+      sendTyping(docId, userName, null, cursor, draftBody);
+    }, 150);
+  }
+
+  // 가상 커서 위치 — 다른 사람이 입력 중일 때 측정
+  $effect(() => {
+    const pos = otherCursor?.position;
+    if (typeof pos !== 'number') { caretStyle = null; return; }
+    caretStyle = measureCaret(pos);
+  });
+
+  // 가상 커서 위치 — 마지막 입력 위치 기준 (mirror 측정)
+  function measureCaret(pos: number): { x: number; y: number } | null {
+    const ta = textareaEl;
+    if (!ta || !ta.parentElement) return null;
+    const wrap = ta.parentElement;
+    const style = getComputedStyle(ta);
+    const mirror = document.createElement('div');
+    mirror.style.cssText = [
+      'position:absolute',
+      'visibility:hidden',
+      'white-space:pre-wrap',
+      'word-break:' + (style.wordBreak || 'break-word'),
+      'overflow-wrap:break-word',
+      'box-sizing:border-box',
+      'font-family:' + style.fontFamily,
+      'font-size:' + style.fontSize,
+      'font-weight:' + style.fontWeight,
+      'font-style:' + style.fontStyle,
+      'line-height:' + style.lineHeight,
+      'letter-spacing:' + style.letterSpacing,
+      'padding:' + style.padding,
+      'border:' + style.border,
+      'width:' + ta.offsetWidth + 'px',
+      'height:auto',
+      'margin:0',
+    ].join(';');
+    mirror.innerHTML = escapeHtml(ta.value.slice(0, pos)) + '<span class="vc-marker"></span>';
+    wrap.appendChild(mirror);
+    const marker = mirror.querySelector('.vc-marker') as HTMLElement | null;
+    if (!marker) { mirror.remove(); return null; }
+    const rect = marker.getBoundingClientRect();
+    const mirrorRect = mirror.getBoundingClientRect();
+    const wrapRect = wrap.getBoundingClientRect();
+    const taRect = ta.getBoundingClientRect();
+    mirror.remove();
+    return {
+      x: taRect.left - wrapRect.left + (rect.left - mirrorRect.left),
+      y: taRect.top - wrapRect.top + (rect.top - mirrorRect.top) - ta.scrollTop,
+    };
+  }
+
+  function enterEditMode() {
     draftTitle = doc.title;
-    draftBody = doc.body;
+    draftBody = docBody;
+    lastSentDraft = docBody;
     draftVisibility = doc.visibility;
     draftPassword = '';
     draftGroups = doc.groups.map((g) => g.id);
@@ -428,14 +568,53 @@
     error = '';
     conflictError = null;
     editing = true;
-    editModalAcked = false;
     sendEditingState(doc.id, true);
-    sendEditRequestToServer();
     void ensureGroups();
     setTimeout(() => {
       titleInput?.focus();
       titleInput?.select();
     }, 0);
+  }
+
+  function startEdit() {
+    enterEditMode();
+  }
+
+  // 편집 버튼 — 다른 유저가 수정 중이면 모달 표시 후 승인 대기, 아니면 바로 편집 진입
+  function requestEdit() {
+    const others = presenceLocal.filter((p) => p.userId !== myUserId && p.editing);
+    if (others.length === 0) {
+      enterEditMode();
+      return;
+    }
+    editRequestRequester = others[0];
+    showRequestModal = true;
+  }
+
+  // 모달 요청 버튼 — 서버에 편집 요청 전송 (승인 대기)
+  function sendRequest() {
+    // 대기 중 — 모달은 유지, 응답 오면 닫힘
+    editRequestPendingForMe = true;
+    requestTimedOut = false;
+    sendEditRequestToServer();
+    if (requestTimeout) clearTimeout(requestTimeout);
+    requestTimeout = setTimeout(() => { requestTimedOut = true; }, 15000);
+  }
+
+  function clearRequestTimeout() {
+    if (requestTimeout) { clearTimeout(requestTimeout); requestTimeout = null; }
+  }
+
+  function retryRequest() {
+    requestTimedOut = false;
+    sendRequest();
+  }
+
+  // 모달 취소 버튼 — 편집 모드 진입 안 함
+  function cancelRequest() {
+    showRequestModal = false;
+    editRequestPendingForMe = false;
+    clearRequestTimeout();
   }
 
   function cancelEdit() {
@@ -445,7 +624,7 @@
       return;
     }
     draftTitle = doc.title;
-    draftBody = doc.body;
+    draftBody = docBody;
     draftVisibility = doc.visibility;
     draftPassword = '';
     draftGroups = doc.groups.map((g) => g.id);
@@ -654,6 +833,7 @@
       }
       const saved = onSaveDraft ? await onSaveDraft(payload) : await updateDoc(docId, payload);
       editing = false;
+      if (saved?.body !== undefined) fullDocBody = saved.body;
       if (docId > 0) sendEditingState(docId, false);
       draftMemo = '';
       // draft는 App이 DB에 생성한 문서 — 이 이후엔 doc.id가 실제 id로 바뀐다
@@ -678,6 +858,7 @@
   function acceptConflict() {
     if (!conflictError?.freshDoc) return;
     const fresh = conflictError.freshDoc;
+    fullDocBody = fresh.body;
     draftTitle = fresh.title;
     draftBody = fresh.body;
     draftVisibility = fresh.visibility;
@@ -716,6 +897,7 @@
       const docId = doc.id;
       const saved = onSaveDraft ? await onSaveDraft(payload) : await updateDoc(docId, payload);
       if (saved) {
+        if (saved.body !== undefined) fullDocBody = saved.body;
         editing = false;
         if (docId > 0) sendEditingState(docId, false);
         const historyId = saved?.id ?? docId;
@@ -733,51 +915,13 @@
   }
 
   // table of contents from h1/h2/h3 in the markdown body — 편집 중에는 초안을 기준으로 실시간 반영
-  const source = $derived(editing ? draftBody : doc.body);
+  const source = $derived(editing ? draftBody : docBody);
+  const preprocessedSource = $derived(preprocessInlineFootnotes(source));
   const MAX_IMAGES = 20;
   const imageCount = $derived((source.match(/!\[[^\]]*\]\([^)]+\)/g) ?? []).length);
   const imageLimitReached = $derived(imageCount >= MAX_IMAGES);
-  // 제목 텍스트에서 [[link|text]] / [text](url) / ![alt](url) / *`_ 문법 제거 — TOC 표시용 평문
-  // [^fnN] 각주 참조 마커는 목차에 나타나지 않아도 됨 — 각주의 role은 본문 흐름 보조
-  function displayHeading(raw: string): string {
-    return raw
-      .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .replace(/\[\[([^\]]+?)\]\]/g, (_m, inner: string) => {
-        const pipeIdx = inner.indexOf('|');
-        return pipeIdx >= 0 ? inner.slice(pipeIdx + 1).trim() : inner.trim();
-      })
-      .replace(/\[([^\]]+?)\]\([^)]*\)/g, '$1')
-      .replace(/\[\^fn[^\]]+\]/g, '')
-      .replace(/\[\^[^\]]+\]/g, '')
-      .replace(/[*_`]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  const toc = $derived.by(() => {
-    const items: Array<{ level: number; text: string; id: string; number: string }> = [];
-    // 프리프로세스된 소스를 사용 — 렌더링된 헤딩 id와 일치해야 앵커가 맞음
-    const preprocessed = preprocessInlineFootnotes(source);
-    const re = /^(#{1,3})\s+(.+)$/gm;
-    let m: RegExpExecArray | null;
-    const counters = [0, 0, 0];
-    while ((m = re.exec(preprocessed)) !== null) {
-      const level = m[1].length;
-      const rawText = m[2].trim();
-      const text = displayHeading(rawText);
-      // 더 깊은 레벨 카운터 초기화
-      for (let i = level; i < counters.length; i++) counters[i] = 0;
-      counters[level - 1]++;
-      // 상위 레벨이 없는 경우(예: # 없이 ## 만 있는 문서)는 비어있지 않은 카운터만 표시
-      const number = counters.slice(0, level).filter((n, i) => i === level - 1 || n > 0).join('.');
-      items.push({ level, text, id: slugify(rawText, items.length), number });
-    }
-    return items;
-  });
-
-  function slugify(text: string, _idx: number): string {
-    return text.toLowerCase().replace(/\s+/g, '-').replace(/[^\w가-힣ㄱ-ㅎㅏ-ㅣ_-]/g, '');
-  }
+  // TOC — 헤딩 레벨 카운터 + 평문 텍스트 + 앵커 id (공유 도구)
+  const toc = $derived(deriveToc(preprocessedSource));
 
   function onTocClick(i: number) {
     activeTocIndex = i;
@@ -820,44 +964,9 @@
   });
 
   // 마크다운 렌더러 옵션 — 코드 블록 + 각주
-  const markdownRenderers = { code: CodeBlock, footnoteRef: FootnoteRef, footnoteSection: FootnoteSection, linkText: LinkText, link: MarkdownLink };
+  const markdownRenderers = { code: CodeBlock, image: ImageBlock, footnoteRef: FootnoteRef, footnoteSection: FootnoteSection, linkText: LinkText, link: MarkdownLink };
   const markdownExtensions = [markedFootnote(), markedLinkText()];
 
-  // 인라인 각주 [*내용] → [^fn{n}] 참조 + 문서 끝에 정의 추가
-  // (insertFootnote가 자동 숫자를 붙이지 않으므로, ref 순서대로 정의가 등록됨)
-  // 괄호/대괄호가 중첩된 경우도 처리 — ']' 수로 중첩을 세고 닫는 괄호 찾기
-  function preprocessInlineFootnotes(source: string): string {
-    if (!source.includes('[*')) return source;
-    const content: string[] = [];
-    const result: string[] = [];
-    let i = 0;
-    while (i < source.length) {
-      if (source.startsWith('[*', i)) {
-        let depth = 1;
-        let j = i + 2;
-        while (j < source.length && depth > 0) {
-          if (source[j] === '[' || source[j] === '(') depth++;
-          else if (source[j] === ']' || source[j] === ')') depth--;
-          j++;
-        }
-        // j는 닫는 괄호 직후 위치 — depth=0 확인하고 next parenthesis로 진척
-        const text = source.slice(i + 2, j - 1).trim();
-        if (text) {
-          content.push(text);
-          result.push(`[^fn${content.length}]`);
-        } else {
-          result.push(source.slice(i, j));
-        }
-        i = j;
-      } else {
-        result.push(source[i]);
-        i++;
-      }
-    }
-    if (content.length === 0) return source;
-    const definitions = content.map((text, i) => `[^fn${i + 1}]: ${text}`).join('\n');
-    return result.join('') + '\n\n' + definitions;
-  }
 
   const children = $derived(store.docs.filter((d) => d.parent === doc.title));
 
@@ -873,9 +982,8 @@
     if (sameDay) return `${hh}:${mi}`;
     return `${mm}/${dd} ${hh}:${mi}`;
   }
-  // 포크 등 하위 문서의 위젯은 최상위(루트)로 가르킴
+  // 하위 문서의 위젯은 최상위(루트)로 가르킴
   const topLevel = $derived(topLevelTitle(doc.title));
-  const isFork = $derived(doc.type === '포크');
 
   // ---- 편집 중 커밋 메시지 — 저장 시 History로 기록 ----
   let draftMemo = $state('');
@@ -893,7 +1001,7 @@
   const visibilityClass = $derived(doc.visibility === 'password' ? 'password' : doc.visibility === 'members' ? 'members' : 'public');
 
   const parentType = $derived(doc.parent ? docByTitle(doc.parent)?.type : null);
-  const parentTypeName = $derived(parentType === '루트' ? 'root' : parentType === '브랜치' ? 'branch' : parentType === '포크' ? 'fork' : 'root');
+  const parentTypeName = $derived(parentType === '루트' ? 'root' : 'branch');
 </script>
 
 <div class="view-doc">
@@ -918,7 +1026,7 @@
               <BookOpen size={14} strokeWidth={2.2} aria-hidden="true"/>
             </button>
             {#if authed && !doc.locked}
-              <button class="edit-btn" type="button" onclick={startEdit} aria-label="편집하기" title="편집하기">
+              <button class="edit-btn" type="button" onclick={requestEdit} aria-label="편집하기" title="편집하기">
                 <Pencil size={13} strokeWidth={2.2} aria-hidden="true"/>
                 편집
               </button>
@@ -949,7 +1057,7 @@
           {#if doc.visibility === 'members' && doc.groups.length > 0}
             <span class="group-chips">{#each doc.groups as g (g.id)}<span class="group-chip">{g.name}</span>{/each}</span>
           {/if}
-          {#if presenceLocal.length > 0}
+          {#if !doc.locked && presenceLocal.length > 0}
             <span class="presence-indicator" aria-label="이 문서를 보는 사람">
               {#each presenceLocal as p (p.userId)}
                 {#if p.avatar}
@@ -961,9 +1069,6 @@
                 {/if}
               {/each}
               <span class="presence-count">
-                {#if presenceLocal.some((p) => p.editing)}
-                  <span class="presence-editing">{presenceLocal.filter((p) => p.editing).map((p) => p.name).join(', ')} 편집 중</span>
-                {/if}
                 {presenceLocal.length}명 보고 있어요
               </span>
             </span>
@@ -974,7 +1079,7 @@
                 <span class="badge badge-light {parentTypeName}" aria-label={parentType}>
                   {#if parentTypeName === 'root'}<Anchor size={12} strokeWidth={2.2} aria-hidden="true"/>
                   {:else if parentTypeName === 'branch'}<GitBranch size={12} strokeWidth={2.2} aria-hidden="true"/>
-                  {:else}<GitFork size={12} strokeWidth={2.2} aria-hidden="true"/>
+                  {:else}<GitBranch size={12} strokeWidth={2.2} aria-hidden="true"/>
                   {/if}
                 </span>
               {/if}
@@ -995,9 +1100,9 @@
             <Clock size={12} strokeWidth={2}/>
             {doc.updated} 수정
           </span>
-          <span class="meta-item">
+          <span class="meta-item viewer-item">
             <Eye size={12} strokeWidth={2}/>
-            조회 {doc.views}
+            {viewerCount}명 봤어요
           </span>
         </div>
         {#if lockOpen}
@@ -1133,19 +1238,27 @@
             {/if}
           {/if}
           {#if editorMode === 'raw'}
-            <textarea
-              bind:this={textareaEl}
-              class="editor-textarea"
-              bind:value={draftBody}
-              placeholder="마크다운으로 본문을 채워 보세요."
-              aria-label="문서 본문 (마크다운)"
-              spellcheck="false"
-              maxlength="10000"
-              onpaste={onEditorPaste}
-              oninput={handleTypingInput}
-            ></textarea>
+            <div class="editor-textarea-wrap">
+              <textarea
+                bind:this={textareaEl}
+                class="editor-textarea"
+                bind:value={draftBody}
+                placeholder="마크다운으로 본문을 채워 보세요."
+                aria-label="문서 본문 (마크다운)"
+                spellcheck="false"
+                maxlength="10000"
+                onpaste={onEditorPaste}
+                oninput={handleTypingInput}
+              ></textarea>
+              {#if otherCursor && caretStyle}
+                <div class="virtual-caret" style="left: {caretStyle.x}px; top: {caretStyle.y}px" aria-hidden="true">
+                  <span class="virtual-caret-label">{otherCursor.userName}</span>
+                  <span class="virtual-caret-bar"></span>
+                </div>
+              {/if}
+            </div>
           {:else}
-            <div class="editor-preview doc-body"><SvelteMarkdown source={preprocessInlineFootnotes(draftBody)} options={{ headerIds: true, breaks: true }} extensions={markdownExtensions} renderers={markdownRenderers} /></div>
+            <div class="editor-preview doc-body"><SvelteMarkdown source={preprocessedSource} options={{ headerIds: true, breaks: true }} extensions={markdownExtensions} renderers={markdownRenderers} /></div>
           {/if}
           {#if conflictError}
             <div class="conflict-card" role="alert">
@@ -1178,27 +1291,17 @@
           </div>
         </div>
       {:else}
-        {#if otherTyping}
-          <div class="typing-banner" role="status" aria-live="polite">
-            <LoaderCircle size={12} class="spin" strokeWidth={2.4} aria-hidden="true"/>
-            <span>{otherTyping.userName} 입력 중…</span>
-          </div>
-          <div class="doc-body live-preview">
-            <SvelteMarkdown source={preprocessInlineFootnotes(otherTyping.text)} options={{ headerIds: true, breaks: true }} extensions={markdownExtensions} renderers={markdownRenderers} />
-          </div>
-        {:else}
-          <div class="doc-body">
-            {#if doc.body.trim()}
-              <SvelteMarkdown source={preprocessInlineFootnotes(doc.body)} options={{ headerIds: true, breaks: true }} extensions={markdownExtensions} renderers={markdownRenderers} />
-            {:else}
-              <div class="doc-empty">
-                <Layers size={28} strokeWidth={1.6} aria-hidden="true"/>
-                <p><strong>내용이 비어 있어요</strong></p>
-                <small>마크다운으로 본문을 채워 보세요.</small>
-              </div>
-            {/if}
-          </div>
-        {/if}
+        <div class="doc-body">
+          {#if docBody.trim()}
+            <SvelteMarkdown source={preprocessedSource} options={{ headerIds: true, breaks: true }} extensions={markdownExtensions} renderers={markdownRenderers} />
+          {:else}
+            <div class="doc-empty">
+              <Layers size={28} strokeWidth={1.6} aria-hidden="true"/>
+              <p><strong>내용이 비어 있어요</strong></p>
+              <small>마크다운으로 본문을 채워 보세요.</small>
+            </div>
+          {/if}
+        </div>
       {/if}
 
       {#if history.length > 0}
@@ -1213,10 +1316,9 @@
               {#each history.slice(0, 20) as h (h.id)}
                 <li>
                   <button class="mobile-history-item" type="button" onclick={() => openHistoryDetail(h)} aria-label="이 이력 상세 보기">
-                    <Avatar size="xs" name={h.user?.name ?? ''} initial={h.user?.name?.trim()?.[0]?.toUpperCase() ?? '—'} avatar={h.user?.avatar ?? null} />
                     <div class="history-body">
-                      <div class="history-top">
-                        <span class="history-name">{h.user?.name ?? '시스템'}</span><PrimaryGroupBadge groupName={h.user?.primary_group?.name} />
+                      <div class="history-header">
+                        <ProfileIdentity name={h.user?.name ?? '시스템'} avatar={h.user?.avatar ?? null} primaryGroupName={h.user?.primary_group?.name} size="xs" />
                         <span class="history-time">{formatDateBrief(h.at)}</span>
                       </div>
                       <div class="history-changes">{h.changes}</div>
@@ -1227,10 +1329,9 @@
             </ul>
           {:else}
             <button class="mobile-history-preview" type="button" onclick={() => openHistoryDetail(history[0])} aria-label="이 이력 상세 보기">
-              <Avatar size="xs" name={history[0].user?.name ?? ''} initial={history[0].user?.name?.trim()?.[0]?.toUpperCase() ?? '—'} avatar={history[0].user?.avatar ?? null} />
               <div class="history-body">
-                <div class="history-top">
-                  <span class="history-name">{history[0].user?.name ?? '시스템'}</span><PrimaryGroupBadge groupName={history[0].user?.primary_group?.name} />
+                <div class="history-header">
+                  <ProfileIdentity name={history[0].user?.name ?? '시스템'} avatar={history[0].user?.avatar ?? null} primaryGroupName={history[0].user?.primary_group?.name} size="xs" />
                   <span class="history-time">{formatDateBrief(history[0].at)}</span>
                 </div>
                 <div class="history-changes">{history[0].changes}</div>
@@ -1246,7 +1347,7 @@
 
       <button class="rail-card parent" type="button" onclick={() => topLevel && onCrumb(topLevel)} aria-label={topLevel ? `최상위 문서 ${topLevel}로 이동` : '최상위 문서'}>
         <div class="parent-icon">
-          <GitFork size={16} strokeWidth={2}/>
+          <Anchor size={16} strokeWidth={2}/>
         </div>
         <div class="parent-body">
           <div class="pb-title">{topLevel ?? '루트 문서'}</div>
@@ -1296,10 +1397,9 @@
               {#each history.slice(0, 20) as h (h.id)}
                 <li>
                   <button class="history-item" type="button" onclick={() => openHistoryDetail(h)} aria-label="이 이력 상세 보기">
-                    <Avatar size="xs" name={h.user?.name ?? ''} initial={h.user?.name?.trim()?.[0]?.toUpperCase() ?? '—'} avatar={h.user?.avatar ?? null} />
                     <div class="history-body">
-                      <div class="history-top">
-                        <span class="history-name">{h.user?.name ?? '시스템'}</span><PrimaryGroupBadge groupName={h.user?.primary_group?.name} />
+                      <div class="history-header">
+                        <ProfileIdentity name={h.user?.name ?? '시스템'} avatar={h.user?.avatar ?? null} primaryGroupName={h.user?.primary_group?.name} size="xs" />
                         <span class="history-time">{formatDateBrief(h.at)}</span>
                       </div>
                       <div class="history-changes">{h.changes}</div>
@@ -1310,10 +1410,9 @@
             </ul>
           {:else}
             <button class="history-preview" type="button" onclick={() => openHistoryDetail(history[0])} aria-label="이 이력 상세 보기">
-              <Avatar size="xs" name={history[0].user?.name ?? ''} initial={history[0].user?.name?.trim()?.[0]?.toUpperCase() ?? '—'} avatar={history[0].user?.avatar ?? null} />
               <div class="history-body">
-                <div class="history-top">
-                  <span class="history-name">{history[0].user?.name ?? '시스템'}</span><PrimaryGroupBadge groupName={history[0].user?.primary_group?.name} />
+                <div class="history-header">
+                  <ProfileIdentity name={history[0].user?.name ?? '시스템'} avatar={history[0].user?.avatar ?? null} primaryGroupName={history[0].user?.primary_group?.name} size="xs" />
                   <span class="history-time">{formatDateBrief(history[0].at)}</span>
                 </div>
                 <div class="history-changes">{history[0].changes}</div>
@@ -1353,9 +1452,8 @@
       <button class="history-modal-edit" type="button" aria-label="커밋 메시지 수정" title="커밋 메시지 수정" onclick={startHistoryEdit}><Pencil size={13} strokeWidth={2.2}/></button>
     {/if}
     <div class="history-modal-head">
-      <Avatar size="md" name={selectedHistoryItem.user?.name ?? ''} initial={selectedHistoryItem.user?.name?.trim()?.[0]?.toUpperCase() ?? '—'} avatar={selectedHistoryItem.user?.avatar ?? null} />
       <div class="history-modal-body">
-        <h2 class="history-modal-title" id="history-modal-title">{selectedHistoryItem.user?.name ?? '시스템'}<PrimaryGroupBadge groupName={selectedHistoryItem.user?.primary_group?.name} /></h2>
+        <h2 class="history-modal-title" id="history-modal-title"><ProfileIdentity name={selectedHistoryItem.user?.name ?? '시스템'} avatar={selectedHistoryItem.user?.avatar ?? null} primaryGroupName={selectedHistoryItem.user?.primary_group?.name} size="md" /></h2>
         <p class="history-modal-meta">{selectedHistoryItem.timeAgo} · {selectedHistoryItem.action}</p>
       </div>
     </div>
@@ -1415,6 +1513,37 @@
       {/if}
       <button class="btn btn-ghost" type="button" onclick={closeHistoryDetail}>닫기</button>
     </div>
+  </div>
+{/if}
+
+{#if showRequestModal && editRequestRequester}
+  <button class="editor-modal-scrim" type="button" aria-label="닫기" onclick={cancelRequest}></button>
+  <div class="editor-modal request-modal" role="dialog" aria-modal="true" aria-labelledby="request-modal-title">
+    <div class="editor-modal-head">
+      <strong id="request-modal-title">{editRequestRequester.name}</strong>
+      <span class="editor-modal-sub">님이 수정 중이에요</span>
+    </div>
+    {#if editRequestPendingForMe}
+      {#if requestTimedOut}
+        <p class="editor-modal-body"><AlertTriangle size={12} strokeWidth={2.4} aria-hidden="true"/> 응답이 없습니다…</p>
+        <div class="editor-modal-actions">
+          <button class="btn btn-ghost" type="button" onclick={cancelRequest}>취소</button>
+          <button class="btn btn-accent" type="button" onclick={retryRequest}>다시 시도</button>
+        </div>
+      {:else}
+        <p class="editor-modal-body"><LoaderCircle size={12} class="spin" strokeWidth={2.4} aria-hidden="true"/> 수락 대기 중…</p>
+        <div class="editor-modal-actions">
+          <button class="btn btn-ghost" type="button" onclick={cancelRequest}>취소</button>
+          <button class="btn btn-accent" type="button" disabled>요청 중…</button>
+        </div>
+      {/if}
+    {:else}
+      <p class="editor-modal-body">라이브 투게더를 요청할까요?</p>
+      <div class="editor-modal-actions">
+        <button class="btn btn-ghost" type="button" onclick={cancelRequest}>취소</button>
+        <button class="btn btn-accent" type="button" onclick={sendRequest}>요청</button>
+      </div>
+    {/if}
   </div>
 {/if}
 

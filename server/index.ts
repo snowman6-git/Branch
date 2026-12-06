@@ -15,13 +15,17 @@ import { registerDocRoutes } from './routes/docs';
 import { registerUploadRoutes } from './routes/uploads';
 import { registerGroupRoutes } from './routes/groups';
 import { registerFeedbackRoutes } from './routes/feedback';
+import { registerNotificationRoutes } from './routes/notifications';
 import { registerPatchNoteRoutes } from './routes/patchNotes';
 import { registerAnnouncementRoutes } from './routes/announcements';
 import { registerAdminRoutes } from './routes/admin';
 import { startOrphanCleanupScheduler } from './lib/orphans';
-import { joinPresence, leavePresence, pingPresence, setEditing, getPresenceMap, pruneStalePresence, getPresence, type PresenceEntry } from './lib/presence';
-import { createHash } from 'node:crypto';
-import { getSessionUserId, getUserById } from './db';
+import { joinPresence, leavePresence, pingPresence, setEditing, getPresence } from './lib/presence';
+import {
+  presenceClients, registerPresenceClient, removePresenceClient, broadcastToUser, broadcastEditRequest,
+  setPendingEditRequest, clearPendingEditRequest, handoffPendingRequest,
+  trackConnection, untrackConnection, fetchSessionUser, broadcastPresence, prunePresenceInterval,
+} from './lib/presence-ws';
 import { COOKIE_NAME } from './constants';
 
 const app = new Hono();
@@ -85,9 +89,13 @@ app.use('*', compressMiddleware());
 // ---- SSE — 모든 클라이언트에 변경사항 브로드캐스트 ----
 app.get('/api/events', (c) => {
   const encoder = new TextEncoder();
+  // 승인 이벤트(pending) — 관리자(승인된)만 수신 — 세션 해석은 sessionMiddleware가 수행
+  const user = c.get('user');
+  const isAdmin = !!user && user.role === '관리자' && user.status === 'approved';
   const stream = new ReadableStream({
     start(controller) {
       const send = (data: SSEData) => {
+        if (data.type === 'pending' && !isAdmin) return; // 승인 이벤트 — 관리자만
         try {
           controller.enqueue(encoder.encode(`event: change\ndata: ${JSON.stringify(data)}\n\n`));
         } catch { /* 끊긴 연결 — 정리 중 */ }
@@ -141,6 +149,7 @@ registerDocRoutes(app);
 registerUploadRoutes(app);
 registerGroupRoutes(app);
 registerFeedbackRoutes(app);
+registerNotificationRoutes(app);
 registerPatchNoteRoutes(app);
 registerAnnouncementRoutes(app);
 registerAdminRoutes(app);
@@ -233,6 +242,20 @@ try { deleteExpiredSessions(); } catch { /* 시작 시 정리 실패는 무시 *
 try { startOrphanCleanupScheduler(); } catch { /* 시작 실패는 무시 */ }
 
 // ---- 라이브 투게더 presence (WebSocket) ----
+// 세션/연결/브로드캐스트는 lib/presence-ws.ts
+const MAX_GUEST_CONNECTIONS_PER_IP = 4; // IP당 최대 게스트 연결 — 탭 폭발 어택 방지
+const guestConnections = new Map<string, number>(); // ip → 연결 수
+function guestConnCount(ip: string): number {
+  return guestConnections.get(ip) ?? 0;
+}
+function guestConnAdd(ip: string): void {
+  guestConnections.set(ip, (guestConnections.get(ip) ?? 0) + 1);
+}
+function guestConnRemove(ip: string): void {
+  const n = guestConnections.get(ip) ?? 0;
+  if (n > 1) guestConnections.set(ip, n - 1);
+  else guestConnections.delete(ip);
+}
 interface PresenceMessage {
   type: 'view' | 'leave' | 'ping' | 'editing' | 'edit_request' | 'edit_response' | 'typing';
   docId: number;
@@ -241,90 +264,9 @@ interface PresenceMessage {
   editing?: boolean;
   accept?: boolean;
   requesterId?: number;
-  text?: string;
-}
-
-function broadcastToUser(docId: number, targetUserId: number, payload: string) {
-  for (const [id, client] of presenceClients.entries()) {
-    if (client.docId !== docId) continue;
-    if (client.userId !== targetUserId) continue;
-    try { client.ws.send(payload); } catch { /* skip dead connections */ }
-  }
-}
-
-function broadcastEditRequest(docId: number, requesterId: number, requesterName: string) {
-  const payload = JSON.stringify({
-    type: 'edit_request',
-    docId,
-    requesterId,
-    requesterName,
-  });
-  for (const [id, client] of presenceClients.entries()) {
-    if (client.docId !== docId) continue;
-    if (client.userId === requesterId) continue;
-    try { client.ws.send(payload); } catch { /* skip dead connections */ }
-  }
-}
-
-const presenceClients = new Map<string, { ws: any; docId: number; userId: number }>();
-// 사용자당 WS 연결 수 추적 — flood 시 커넥션 누수 방지
-const connectionsPerUser = new Map<number, Set<any>>();
-const MAX_CONNECTIONS_PER_USER = 10;
-
-function trackConnection(userId: number, ws: any): boolean {
-  let set = connectionsPerUser.get(userId);
-  if (!set) { set = new Set(); connectionsPerUser.set(userId, set); }
-  if (set.size >= MAX_CONNECTIONS_PER_USER) return false;
-  set.add(ws);
-  return true;
-}
-
-function untrackConnection(userId: number, ws: any): void {
-  const set = connectionsPerUser.get(userId);
-  if (!set) return;
-  set.delete(ws);
-  if (set.size === 0) connectionsPerUser.delete(userId);
-}
-
-function fetchSessionUser(headerCookie: string | undefined): { userId: number; name: string; avatar: string | null } | null {
-  if (!headerCookie) return null;
-  const m = headerCookie.match(/(?:^|;\s*)branch_session=([^;]+)/);
-  if (!m) return null;
-  const token = decodeURIComponent(m[1]);
-  if (!token) return null;
-  const tokenHash = createHash('sha256').update(token).digest('hex');
-  const uid = getSessionUserId(tokenHash);
-  if (!uid) return null;
-  const user = getUserById(uid);
-  if (!user) return null;
-  return { userId: uid, name: user.name, avatar: user.avatar ?? null };
-}
-
-function broadcastPresence(docId: number, excludeWs?: any) {
-  const users = getPresence(docId);
-  const payload = JSON.stringify({ type: 'presence', docId, users });
-  for (const [id, client] of presenceClients.entries()) {
-    if (excludeWs && client.ws === excludeWs) continue;
-    if (client.docId !== docId) continue;
-    try { client.ws.send(payload); } catch { /* skip dead connections */ }
-  }
-  // also broadcast even to the originating client so it sees its own presence
-  const selfPayload = JSON.stringify({ type: 'presence', docId, users });
-  for (const [id, client] of presenceClients.entries()) {
-    if (!excludeWs || client.ws === excludeWs) {
-      if (client.docId !== docId) continue;
-      try { client.ws.send(selfPayload); } catch { /* skip dead connections */ }
-    }
-  }
-}
-
-function prunePresenceInterval() {
-  pruneStalePresence();
-  // broadcast changes to affected docs
-  const map = getPresenceMap();
-  for (const [docId] of map) {
-    broadcastPresence(docId);
-  }
+  delta?: { start: number; end: number; insert: string };
+  fullDraft?: string;
+  cursor?: number;
 }
 
 const port = Number(process.env.PORT ?? 3001);
@@ -339,12 +281,21 @@ const server = serve({
       if (!Number.isInteger(docId) || docId <= 0) {
         return new Response(JSON.stringify({ error: '잘못된 docId예요.' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
       }
-      const session = fetchSessionUser(req.headers.get('cookie') ?? undefined);
+      // getClientIp — WS fetch 컨텍스트도 같은 방식
+      const ip = getClientIp({ req: { header: (n: string) => req.headers.get(n) ?? undefined } } as any);
+      const session = fetchSessionUser(req.headers.get('cookie') ?? undefined, ip);
       if (!session) {
-        // 게스트 — 로그인 필요 (WS 핸드셰이크가 안 되므로 명확한 401로)
+        // 식별 불가 — 명확한 401
         return new Response(JSON.stringify({ error: '로그인이 필요해요.' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
       }
-      const upgraded = srv.upgrade(req, { data: { docId, userId: session.userId, userName: session.name, userAvatar: session.avatar } });
+      // 게스트 어택 보호 — IP당 게스트 연결 제한 (세션 없는 연결)
+      if (session.guest) {
+        const g = guestConnCount(ip ?? '');
+        if (g >= MAX_GUEST_CONNECTIONS_PER_IP) {
+          return new Response(JSON.stringify({ error: '게스트 연결 수를 초과했어요.' }), { status: 429, headers: { 'Content-Type': 'application/json' } });
+        }
+      }
+      const upgraded = srv.upgrade(req, { data: { docId, userId: session.userId, userName: session.name, userAvatar: session.avatar, guest: session.guest, ip: session.ip } });
       if (upgraded) return;
       return new Response('WebSocket upgrade failed', { status: 500 });
     }
@@ -357,20 +308,26 @@ const server = serve({
         const userId = ws.data.userId as number;
         const userName = ws.data.userName as string;
         const userAvatar = ws.data.userAvatar as string | null;
+        const isGuest = !!ws.data.guest;
+        const guestIp = ws.data.ip as string | null;
         if (!docId || !userId) {
           try { ws.close(1008, 'invalid data'); } catch { /* ignore */ }
           return;
         }
+        // 게스트 연결 증가 — IP cap 추적
+        if (isGuest && guestIp) guestConnAdd(guestIp);
         if (!trackConnection(userId, ws)) {
           // 과다 연결 — 새 연결을 닫고 종료
           try { ws.close(1008, 'too many connections'); } catch { /* ignore */ }
+          if (isGuest && guestIp) guestConnRemove(guestIp);
           return;
         }
-        joinPresence(docId, userId, userName, userAvatar ?? null);
-        presenceClients.set(`${docId}:${userId}`, { ws, docId, userId });
+        joinPresence(docId, userId, userName, userAvatar ?? null, { guest: isGuest });
+        registerPresenceClient(docId, userId, ws);
         broadcastPresence(docId);
       } catch (e) {
         try { ws.close(1011, 'error'); } catch { /* ignore */ }
+        if (ws.data?.guest && ws.data?.ip) guestConnRemove(ws.data.ip);
       }
     },
     message(ws: any, message) {
@@ -390,12 +347,19 @@ const server = serve({
           if (current && current.ws !== ws) return;
           leavePresence(docId, userId);
           broadcastPresence(docId);
-          presenceClients.delete(key);
+          removePresenceClient(docId, userId, ws);
+          handoffPendingRequest(docId, userId);
           return;
         }
         if (msg.type === 'edit_request') {
           // 편집 요청 — 해당 문서의 다른 사람들에게 브로드캐스트 — 서버 세션 이름 사용
-          broadcastEditRequest(docId, userId, ws.data?.userName ?? '사용자');
+          // 연결당 요청 속도 제한 — flood 방지 (1초 윈도우)
+          const now = Date.now();
+          if (ws.data.lastEditRequestAt && now - ws.data.lastEditRequestAt < 1000) return;
+          ws.data.lastEditRequestAt = now;
+          const firstEditor = getPresence(docId).find((u) => u.editing && u.userId !== userId);
+          if (firstEditor) setPendingEditRequest(docId, userId, firstEditor.userId, ws.data?.userName ?? '사용자');
+          broadcastEditRequest(docId, userId, ws.data?.userName ?? '사용자', firstEditor?.userId ?? null);
           return;
         }
         if (msg.type === 'editing') {
@@ -408,6 +372,7 @@ const server = serve({
           // 편집 요청 응답 — 요청자에게 브로드캐스트
           const requesterId = msg.requesterId;
           if (requesterId) {
+            clearPendingEditRequest(docId, requesterId);
             const payload = JSON.stringify({
               type: 'edit_response',
               docId,
@@ -421,9 +386,17 @@ const server = serve({
         }
         if (msg.type === 'typing') {
           // 실시간 타이핑 — 같은 문서의 다른 사람들에게 브로드캐스트
-          // 텍스트 크기 상한 — 거대 본문 브로드캐스트 방지
-          const text = typeof msg.text === 'string' ? msg.text : '';
-          if (text.length > 65_536) return;
+          // delta/fullDraft 유효성 검증 + 크기 상한 — 거대 본문 브로드캐스트 방지
+          const delta = (msg.delta && typeof msg.delta === 'object'
+            && typeof msg.delta.start === 'number' && typeof msg.delta.end === 'number'
+            && typeof msg.delta.insert === 'string'
+            && msg.delta.insert.length <= 2048)
+            ? { start: Math.max(0, Math.floor(msg.delta.start)), end: Math.max(0, Math.floor(msg.delta.end)), insert: msg.delta.insert }
+            : null;
+          const fullDraft = typeof msg.fullDraft === 'string' ? msg.fullDraft : null;
+          if (fullDraft && fullDraft.length > 65_536) return;
+          if (!delta && !fullDraft) return;
+          const cursor = typeof msg.cursor === 'number' ? msg.cursor : null;
           // 연결당 타이핑 속도 제한 — flood 방지
           const now = Date.now();
           if (!ws.data.lastTypingAt) ws.data.lastTypingAt = now;
@@ -434,7 +407,9 @@ const server = serve({
             docId,
             userId,
             userName: ws.data?.userName ?? '사용자',
-            text,
+            delta,
+            fullDraft,
+            cursor,
           });
           for (const [id, client] of presenceClients.entries()) {
             if (client.docId !== docId) continue;
@@ -450,6 +425,7 @@ const server = serve({
         const docId = ws.data?.docId as number;
         const userId = ws.data?.userId as number;
         if (docId && userId) untrackConnection(userId, ws);
+        if (ws.data?.guest && ws.data?.ip) guestConnRemove(ws.data.ip);
         if (docId && userId) {
           // 교체된 연결의 close는 무시 — 새 연결이 소유권 유지
           const key = `${docId}:${userId}`;
@@ -457,7 +433,8 @@ const server = serve({
           if (current && current.ws !== ws) return;
           leavePresence(docId, userId);
           broadcastPresence(docId);
-          presenceClients.delete(key);
+          removePresenceClient(docId, userId, ws);
+          handoffPendingRequest(docId, userId);
         }
       } catch { /* ignore */ }
     },

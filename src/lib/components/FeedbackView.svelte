@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { Plus, Check, X, ThumbsUp, ThumbsDown, Trash2 } from 'lucide-svelte';
-  import { store, fetchFeedback, addFeedback, setFeedbackStatus, submitVote, deleteFeedback, type FeedbackItem } from '../store.svelte';
-  import Avatar from './Avatar.svelte';
+  import { Plus, Check, X, ThumbsUp, ThumbsDown, Trash2, MessageSquare, Reply } from 'lucide-svelte';
+  import { store, fetchFeedback, addFeedback, setFeedbackStatus, submitVote, deleteFeedback, onSSEEvent, fetchComments, addComment, deleteComment, type FeedbackItem, type FeedbackComment } from '../store.svelte';
+  import ProfileIdentity from './ProfileIdentity.svelte';
   import Dropdown from './Dropdown.svelte';
-  import PrimaryGroupBadge from './PrimaryGroupBadge.svelte';
   import { formatTimeAgo } from '../utils';
   import PageHead from './PageHead.svelte';
+  import SectionHead from './SectionHead.svelte';
   import StateMessage from './StateMessage.svelte';
 
   const isAdmin = $derived(store.me?.role === '관리자' && store.me?.status === 'approved');
@@ -26,11 +26,26 @@
     feedbackError = '';
     try {
       feedback = await fetchFeedback();
+      // 댓글 — 모든 항목을 함께 로드 (항상 표시)
+      await loadComments(feedback.map((f) => f.id), true);
     } catch (e) {
       feedbackError = e instanceof Error ? e.message : '피드백을 불러오지 못했어요.';
     } finally {
       feedbackLoading = false;
     }
+  }
+
+  // 댓글 로드 — 목록이 갱신되면 이미 로드된 id도 다시 조회 (새 댓글 반영)
+  async function loadComments(ids: number[], force = false) {
+    const targets = force ? ids : ids.filter((id) => commentsByFeedback[id] === undefined);
+    if (targets.length === 0) return;
+    const results = await Promise.allSettled(targets.map(async (id) => [id, await fetchComments(id)] as const));
+    const next = { ...commentsByFeedback };
+    for (const r of results) {
+      if (r.status === 'fulfilled') next[r.value[0]] = r.value[1];
+      else next[targets[results.indexOf(r)]] = [];
+    }
+    commentsByFeedback = next;
   }
 
   async function submitFeedback() {
@@ -47,6 +62,55 @@
       feedbackError = e instanceof Error ? e.message : '피드백 등록에 실패했어요.';
     } finally {
       feedbackBusy = false;
+    }
+  }
+
+  // SSE 피드백 이벤트 — 목록만 갱신 (토스트는 앱 수준 알림 시스템이 처리)
+  $effect(() => {
+    const unsub = onSSEEvent((e) => {
+      if (e.type === 'feedback') void loadFeedback();
+    });
+    return () => unsub();
+  });
+
+  // ---- 댓글 — 목록은 항상 표시, 입력 폼은 필요할 때만 ----
+  let commentsByFeedback = $state<Record<number, FeedbackComment[]>>({});
+  let commentInput = $state<Record<number, string>>({});
+  let commentInputOpen = $state<Record<number, boolean>>({});
+  let commentBusy = $state(false);
+  let commentError = $state('');
+
+  function toggleCommentInput(id: number) {
+    commentError = '';
+    commentInputOpen = { ...commentInputOpen, [id]: !commentInputOpen[id] };
+    if (!commentInputOpen[id]) commentInput = { ...commentInput, [id]: '' };
+  }
+
+  async function submitComment(f: FeedbackItem) {
+    const body = (commentInput[f.id] ?? '').trim();
+    if (!body || commentBusy) return;
+    commentBusy = true;
+    commentError = '';
+    try {
+      const c = await addComment(f.id, body);
+      const list = [...(commentsByFeedback[f.id] ?? []), c];
+      commentsByFeedback = { ...commentsByFeedback, [f.id]: list };
+      commentInput = { ...commentInput, [f.id]: '' };
+      commentInputOpen = { ...commentInputOpen, [f.id]: false };
+    } catch (e) {
+      commentError = e instanceof Error ? e.message : '댓글 등록에 실패했어요.';
+    } finally {
+      commentBusy = false;
+    }
+  }
+
+  async function removeComment(f: FeedbackItem, comment: FeedbackComment) {
+    try {
+      await deleteComment(comment.id);
+      const list = (commentsByFeedback[f.id] ?? []).filter((c) => c.id !== comment.id);
+      commentsByFeedback = { ...commentsByFeedback, [f.id]: list };
+    } catch (e) {
+      commentError = e instanceof Error ? e.message : '댓글 삭제에 실패했어요.';
     }
   }
 
@@ -140,10 +204,7 @@
 
 <PageHead kicker="의견" title="피드백" subtitle="앱에 대한 의견이나 제안을 남겨주세요.">
   <section class="feedback-section" aria-label="피드백">
-    <div class="feedback-head">
-      <span class="feedback-title">피드백</span>
-      <span class="feedback-count">{feedback.length}건</span>
-    </div>
+    <SectionHead title="피드백" countText={feedback.length > 0 ? `${feedback.length}건` : ''} />
     {#if feedbackError}
       <StateMessage kind="error" text={feedbackError} />
     {/if}
@@ -155,11 +216,9 @@
       <ul class="feedback-list">
         {#each sorted as f (f.id)}
           <li class="feedback-item" class:rejected={f.status === 'rejected'}>
-            <Avatar size="sm" name={f.author_name} avatar={f.author_avatar} />
             <div class="feedback-body">
-              <div class="feedback-meta">
-                <span class="feedback-author">{f.author_name}</span>
-                <PrimaryGroupBadge groupName={f.author_primary_group} />
+              <div class="feedback-header">
+                <ProfileIdentity name={f.author_name} avatar={f.author_avatar} primaryGroupName={f.author_primary_group} size="sm" />
                 <span class="feedback-time">{formatTimeAgo(f.created_at)}</span>
               </div>
               <p class="feedback-text">{f.body}</p>
@@ -228,6 +287,62 @@
                   <span class="feedback-status-badge {feedbackStatusClass(f.status)}">{statusLabel(f.status)}</span>
                 {/if}
               </div>
+              <button
+                class="feedback-comments-count"
+                class:open={commentInputOpen[f.id]}
+                type="button"
+                onclick={() => toggleCommentInput(f.id)}
+                aria-expanded={!!commentInputOpen[f.id]}
+                aria-label="댓글 입력 열기"
+              >
+                <MessageSquare size={12} strokeWidth={2.2}/>
+                <span>댓글 {(commentsByFeedback[f.id] ?? []).length}</span>
+              </button>
+              {#if commentsByFeedback[f.id] === undefined || (commentsByFeedback[f.id] ?? []).length > 0 || commentInputOpen[f.id]}
+              <div class="feedback-comments">
+                  {#if commentsByFeedback[f.id] === undefined}
+                    <div class="feedback-comments-loading">불러오는 중…</div>
+                  {:else if (commentsByFeedback[f.id] ?? []).length > 0}
+                    <ul class="feedback-comments-list">
+                      {#each commentsByFeedback[f.id] ?? [] as c (c.id)}
+                        <li class="feedback-comment">
+                          <span class="feedback-comment-mark" aria-hidden="true">ㄴ</span>
+                          <div class="feedback-comment-body">
+                            <div class="feedback-comment-header">
+                              <ProfileIdentity name={c.author_name} avatar={c.author_avatar} primaryGroupName={c.author_primary_group} size="xs" />
+                              <span class="feedback-comment-time">{formatTimeAgo(c.created_at)}</span>
+                            </div>
+                            <p class="feedback-comment-text">{c.body}</p>
+                          </div>
+                          {#if store.me && c.author_id === store.me.id}
+                            <button class="feedback-comment-del" type="button" onclick={() => removeComment(f, c)} aria-label="댓글 삭제" title="내 댓글 삭제">
+                              <Trash2 size={11} strokeWidth={2.2}/>
+                            </button>
+                          {/if}
+                        </li>
+                      {/each}
+                    </ul>
+                  {/if}
+                  {#if commentInputOpen[f.id]}
+                    <form class="feedback-comment-form" onsubmit={(e) => { e.preventDefault(); void submitComment(f); }}>
+                      <input
+                        class="feedback-comment-input"
+                        type="text"
+                        placeholder="댓글을 입력하세요…"
+                        value={commentInput[f.id] ?? ''}
+                        maxlength="500"
+                        aria-label="댓글 입력"
+                        oninput={(e) => { commentInput = { ...commentInput, [f.id]: (e.target as HTMLInputElement).value }; }}
+                        onkeydown={(e) => { if (e.key === 'Escape') { commentInputOpen = { ...commentInputOpen, [f.id]: false }; commentInput = { ...commentInput, [f.id]: '' }; } }}
+                      />
+                      <button class="btn btn-accent btn-xs" type="submit" disabled={commentBusy || !(commentInput[f.id] ?? '').trim()}>등록</button>
+                    </form>
+                  {/if}
+                  {#if commentError}
+                    <StateMessage kind="error" text={commentError} />
+                  {/if}
+              </div>
+              {/if}
             </div>
           </li>
         {/each}

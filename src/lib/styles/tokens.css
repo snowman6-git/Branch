@@ -103,12 +103,18 @@
   --bg: var(--paper);
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
+/* 전역 폰트 — 모든 요소가 기본 폰트(Maplestory)로 렌더링되고, mono/serif 지정 규칙은 별도 클래스로 덮어씀 */
+* { font-family: var(--font); }
 html, body { height: 100%; }
 body {
-  font-family: var(--font);
   background: var(--paper);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
 ::selection { background: var(--accent-soft); color: var(--accent); }
+
+/* 전역 폼/입력 규칙 */
+button { cursor: pointer; }
+textarea { resize: none; }
+

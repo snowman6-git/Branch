@@ -22,7 +22,7 @@ export interface Doc {
   locked: boolean;
 }
 
-export type View = 'home' | 'doc' | 'my-docs' | 'profile' | 'tutorial' | 'patchnotes' | 'feedback' | 'admin-stats' | 'admin-pending' | 'admin-ratelimit' | 'admin-groups';
+export type View = 'home' | 'doc' | 'my-docs' | 'profile' | 'tutorial' | 'patchnotes' | 'feedback' | 'notifications' | 'admin-stats' | 'admin-pending' | 'admin-ratelimit' | 'admin-groups';
 
 export interface HistoryItem {
   id: number;

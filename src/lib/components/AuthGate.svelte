@@ -4,9 +4,13 @@
   import { login, signup } from '../store.svelte';
   import { TERMS } from '../terms';
 
-  let { modal = false, onClose = undefined }: { modal?: boolean; onClose?: () => void } = $props();
+  let { modal = false, onClose = undefined, forceSignup = false }: { modal?: boolean; onClose?: () => void; forceSignup?: boolean } = $props();
 
-  let mode = $state<'login' | 'signup'>('login');
+  let mode = $state<'login' | 'signup'>(forceSignup ? 'signup' : 'login');
+  $effect(() => {
+    // 최초 설치/가입 — 강제로 회원가입 모드
+    if (forceSignup) mode = 'signup';
+  });
   let username = $state('');
   let name = $state('');
   let password = $state('');
@@ -75,11 +79,15 @@
         <span class="auth-label">아이디</span>
         <input
           type="text"
+          lang="en"
+          inputmode="latin"
           bind:value={username}
           placeholder="아이디"
           autocomplete="username"
           autocapitalize="none"
+          autocorrect="off"
           spellcheck="false"
+          class="username-input"
           required
         />
       </label>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { fade, fly } from 'svelte/transition';
-  import { Search, GitBranch, GitFork } from 'lucide-svelte';
+  import { stripMarkdown } from '../markdown';
+  import { Search, GitBranch } from 'lucide-svelte';
   import Badge from './Badge.svelte';
   import { store, docByTitle } from '../store.svelte';
   import { highlightText } from '../highlight';
@@ -11,35 +12,18 @@
     open,
     onClose,
     onSelect,
-    onFork,
+    onBranch,
   }: {
     open: boolean;
     onClose: () => void;
     onSelect: (title: string) => void;
-    onFork: (title: string) => void;
+    onBranch: (title: string) => void;
   } = $props();
 
   let query = $state('');
   let focused = $state(0);
 
   // 본문 마크다운 → 평문 스니펫 (목차/검색 결과에서 원시 마크다운 노출 방지)
-  function stripMarkdown(raw: string): string {
-    return raw
-      .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .replace(/\[\[([^\]]+?)\]\]/g, (_m, inner: string) => {
-        const pipeIdx = inner.indexOf('|');
-        return pipeIdx >= 0 ? inner.slice(pipeIdx + 1).trim() : inner.trim();
-      })
-      .replace(/\[([^\]]+?)\]\([^)]*\)/g, '$1')
-      .replace(/\[\^([^\]]+)\]/g, '')
-      .replace(/^\s{0,3}#{1,6}\s+/gm, '')
-      .replace(/^\s*[-*+]\s+/gm, '')
-      .replace(/^\s*\d+\.\s+/gm, '')
-      .replace(/^\s*>\s+/gm, '')
-      .replace(/[*_`~]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
 
   function snippetOf(doc: NonNullable<ReturnType<typeof docByTitle>>): string {
     if (!query.trim()) return doc.sub ?? '';
@@ -90,8 +74,8 @@
               <div class="r-title">{@html highlightText(doc.title, query)}</div>
               <div class="r-snippet">{doc.parent ? doc.parent + ' / ' : ''}{doc.type} · {doc.updated}{#if snippetOf(doc)}<span class="r-body-snippet">{@html highlightText(snippetOf(doc), query)}</span>{/if}</div>
             </div>
-            <button class="r-fork" type="button" aria-label="포크하기" onclick={(e) => { e.stopPropagation(); onFork(doc.title); }}>
-              <GitFork size={13} strokeWidth={2.2}/>
+            <button class="r-branch" type="button" aria-label="브랜치" onclick={(e) => { e.stopPropagation(); onBranch(doc.title); }}>
+              <GitBranch size={13} strokeWidth={2.2}/>
             </button>
             <Badge type={doc.type} size={22}/>
           </div>

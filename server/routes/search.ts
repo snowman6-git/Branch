@@ -7,7 +7,10 @@ export function registerSearchRoutes(app: Hono) {
     return c.json({ ok: true, db: 'sqlite', docs: listDocs().length });
   });
 
-  app.get('/api/docs', (c) => c.json({ docs: listDocs().map((r) => serialize(r, { locked: isDocLocked(c, r) })) }));
+  app.get('/api/docs', (c) => {
+    const summary = c.req.query('summary') === 'true';
+    return c.json({ docs: listDocs().map((r) => serialize(r, { locked: isDocLocked(c, r), summary })) });
+  });
 
   app.get('/api/stats', (c) => c.json(stats()));
 

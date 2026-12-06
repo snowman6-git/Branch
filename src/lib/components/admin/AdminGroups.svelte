@@ -1,11 +1,11 @@
 <script lang="ts">
   import AdminHead from './AdminHead.svelte';
+  import SectionHead from '../SectionHead.svelte';
   import StateMessage from '../StateMessage.svelte';
   import { Users, Plus, Pencil, Check, X, Trash2, ChevronDown, Search } from 'lucide-svelte';
   import { store, fetchAdminGroups, fetchAdminUsers, fetchGroupMembers, createGroup, updateGroup, removeGroup, addGroupMember, removeGroupMember, setUserRole } from '../../store.svelte';
   import type { Group, GroupUser, GroupMember } from '../../types';
-  import Avatar from '../Avatar.svelte';
-  import PrimaryGroupBadge from '../PrimaryGroupBadge.svelte';
+  import ProfileIdentity from '../ProfileIdentity.svelte';
 
   let groups = $state<Group[]>([]);
   let allUsers = $state<GroupUser[]>([]);
@@ -214,11 +214,11 @@
 
 <AdminHead title="그룹 관리" subtitle="그룹과 멤버 관리">
 <section class="groups-section" aria-label="그룹 관리">
-  <div class="groups-head">
-    <Users size={14} strokeWidth={2.2}/>
-    <span class="groups-title">그룹 관리</span>
-    <span class="groups-count">{groups.length}개</span>
-  </div>
+  <SectionHead title="그룹 관리" countText={groups.length > 0 ? `${groups.length}개` : ''}>
+    {#snippet icon()}
+      <Users size={14} strokeWidth={2.2}/>
+    {/snippet}
+  </SectionHead>
 
   <div class="groups-add">
     <input
@@ -281,11 +281,7 @@
               {:else}
                 {#each groupMembers(group.id) as m (m.userId)}
                   <div class="group-member">
-                    <Avatar size="sm" name={m.name} avatar={m.avatar} />
-                    <div class="member-body">
-                      <span class="member-name-chip"><span class="member-name">{m.name}</span><PrimaryGroupBadge groupName={m.primaryGroup} /></span>
-                      <span class="member-id">@{m.username}</span>
-                    </div>
+                    <ProfileIdentity name={m.name} avatar={m.avatar} primaryGroupName={m.primaryGroup} subtitle={`@${m.username}`} size="sm" />
                     <select
                       class="member-role"
                       aria-label={`${m.name} 역할`}
@@ -321,9 +317,7 @@
                   </div>
                   {#each shownUsers(group.id) as u (u.id)}
                     <button class="member-picker-item" type="button" onclick={() => addMember(group.id, u.id)}>
-                      <Avatar size="xs" name={u.name} avatar={u.avatar} />
-                      <span class="member-name-chip"><span class="member-name">{u.name}</span><PrimaryGroupBadge groupName={u.primaryGroup} /></span>
-                      <span class="member-id">@{u.username}</span>
+                      <ProfileIdentity name={u.name} avatar={u.avatar} primaryGroupName={u.primaryGroup} subtitle={`@${u.username}`} size="xs" />
                     </button>
                   {/each}
                   {#if filteredUsers(group.id).length === 0}

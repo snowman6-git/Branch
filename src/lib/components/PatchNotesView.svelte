@@ -1,11 +1,21 @@
 <script lang="ts">
   import { Plus, Trash2, ImagePlus, LoaderCircle, ChevronDown, Link as LinkIcon, Megaphone } from 'lucide-svelte';
+  import SvelteMarkdown from '@humanspeak/svelte-markdown';
+  import { markedFootnote } from '@humanspeak/svelte-markdown/extensions';
+  import { preprocessInlineFootnotes } from '../markdown';
+  import { markedLinkText } from '../linkText';
   import { store, fetchPatchNotes, addPatchNote, deletePatchNote, uploadImage, type PatchNote, type Announcement } from '../store.svelte';
-  import Avatar from './Avatar.svelte';
   import Dropdown from './Dropdown.svelte';
-  import PrimaryGroupBadge from './PrimaryGroupBadge.svelte';
+  import ProfileIdentity from './ProfileIdentity.svelte';
+  import LinkText from './LinkText.svelte';
+  import MarkdownLink from './MarkdownLink.svelte';
+  import CodeBlock from './CodeBlock.svelte';
+  import ImageBlock from './ImageBlock.svelte';
+  import FootnoteRef from './FootnoteRef.svelte';
+  import FootnoteSection from './FootnoteSection.svelte';
   import { formatTimeAgo } from '../utils';
   import PageHead from './PageHead.svelte';
+  import SectionHead from './SectionHead.svelte';
   import StateMessage from './StateMessage.svelte';
 
   const isAdmin = $derived(store.me?.role === '관리자' && store.me?.status === 'approved');
@@ -37,6 +47,11 @@
     const found = categoryOptions.find((o) => o.value === category);
     return found?.label ?? category;
   }
+
+  const markdownExtensions = [markedFootnote(), markedLinkText()];
+  const markdownRenderers = { code: CodeBlock, image: ImageBlock, footnoteRef: FootnoteRef, footnoteSection: FootnoteSection, linkText: LinkText, link: MarkdownLink };
+
+  // 인라인 각주 [*내용] → [^fnN] 참조 + 문서 끝에 정의 추가 (DocView와 동일 로직)
 
   function canDelete(n: PatchNote): boolean {
     if (!store.me) return false;
@@ -172,10 +187,7 @@
 <PageHead kicker="업데이트" title="패치노트" subtitle="앱의 변경 사항을 기록하는 곳이에요.">
 
   <section class="patchnotes-section" aria-label="패치노트">
-    <div class="patchnotes-head">
-      <span class="patchnotes-title">패치노트</span>
-      <span class="patchnotes-count">{notes.length}건</span>
-    </div>
+    <SectionHead title="패치노트" countText={notes.length > 0 ? `${notes.length}건` : ''} />
     {#if announcement}
       <div class="patchnote-announce" role="note" aria-label="전역 공지">
         <span class="patchnote-announce-icon" aria-hidden="true"><Megaphone size={15} strokeWidth={2.2}/></span>
@@ -196,17 +208,17 @@
       <ul class="patchnotes-list">
         {#each notes as n (n.id)}
           <li class="patchnote-item">
-            <Avatar size="sm" name={n.author_name} avatar={n.author_avatar} />
             <div class="patchnote-body">
               <div class="patchnote-meta">
-                <span class="patchnote-author">{n.author_name}</span>
-                <PrimaryGroupBadge groupName={n.author_primary_group} />
+                <ProfileIdentity name={n.author_name} avatar={n.author_avatar} primaryGroupName={n.author_primary_group} size="sm" />
                 <span class="patchnote-time">{formatTimeAgo(n.created_at)}</span>
               </div>
               <div class="patchnote-row">
                 <span class="patchnote-category patchnote-category-{n.category}">{categoryLabel(n.category)}</span>
               </div>
-              <p class="patchnote-text">{n.body}</p>
+              <div class="patchnote-text patchnote-markdown">
+                <SvelteMarkdown source={preprocessInlineFootnotes(n.body)} options={{ breaks: true }} extensions={markdownExtensions} renderers={markdownRenderers} />
+              </div>
               <div class="patchnote-admin-row">
                 {#if canDelete(n)}
                   <button

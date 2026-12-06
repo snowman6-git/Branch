@@ -2,7 +2,7 @@
 import { readdirSync, statSync, unlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { UPLOADS_DIR } from './uploads';
-import { listDocs, db } from '../db';
+import { listDocs, db, listPatchNotes } from '../db';
 
 export interface OrphanImage {
   filename: string;
@@ -17,6 +17,17 @@ function collectReferencedFiles(): Set<string> {
   const docs = listDocs();
   for (const d of docs) {
     const matches = d.body.match(/!\[[^\]]*\]\(([^)]+)\)/g) ?? [];
+    for (const m of matches) {
+      const url = m.match(/\(([^)]+)\)/)?.[1];
+      if (url?.startsWith('/api/uploads/')) {
+        referenced.add(url.replace('/api/uploads/', ''));
+      }
+    }
+  }
+  // 패치노트 본문에서도
+  const patchNotes = listPatchNotes();
+  for (const n of patchNotes) {
+    const matches = n.body.match(/!\[[^\]]*\]\(([^)]+)\)/g) ?? [];
     for (const m of matches) {
       const url = m.match(/\(([^)]+)\)/)?.[1];
       if (url?.startsWith('/api/uploads/')) {

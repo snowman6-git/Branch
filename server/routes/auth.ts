@@ -1,8 +1,8 @@
 import type { Hono } from 'hono';
-import { getUserByUsername, createUser, updateUserAvatar, updateUserName, updateUserTheme, updateUserDefaults, setPrimaryGroup, deleteSession } from '../db';
+import { getUserByUsername, createUser, updateUserAvatar, updateUserName, updateUserTheme, updateUserDefaults, setPrimaryGroup, deleteSession, listMyViewedDocs, countMyViewedDocs } from '../db';
 import { hashPassword, verifyPassword } from '../auth';
 import { signupSchema, loginSchema, avatarSchema, meNameSchema, updateUserDefaultsSchema, updatePrimaryGroupSchema, validate } from '../schemas';
-import { serializeUser, setSessionCookie, clearSessionCookie } from '../lib/helpers';
+import { serializeUser, serialize, setSessionCookie, clearSessionCookie } from '../lib/helpers';
 import { requireAuth } from '../lib/session';
 import { COOKIE_NAME } from '../constants';
 import { publishEvent } from '../events';
@@ -13,6 +13,16 @@ export function registerAuthRoutes(app: Hono) {
     const user = c.get('user');
     if (!user) return c.json({ me: null });
     return c.json({ me: serializeUser(user) });
+  });
+
+  app.get('/api/users/me/viewed-docs', requireAuth(), (c) => {
+    const uid = c.get('userId')!;
+    const limitParam = Number(c.req.query('limit') ?? '1');
+    const offsetParam = Number(c.req.query('offset') ?? '0');
+    const limit = Number.isInteger(limitParam) && limitParam > 0 ? Math.min(limitParam, 50) : 1;
+    const offset = Number.isInteger(offsetParam) && offsetParam >= 0 ? offsetParam : 0;
+    const docs = listMyViewedDocs(uid, limit, offset).map((d) => serialize(d));
+    return c.json({ docs, total: countMyViewedDocs(uid), limit, offset });
   });
 
   app.post('/api/auth/signup', async (c) => {

@@ -113,6 +113,11 @@ export const updateFeedbackStatusSchema = z.object({
   status: z.enum(['unverified', 'done', 'progress', 'pending', 'rejected']),
 });
 
+// ---- 피드백 댓글 ----
+export const createFeedbackCommentSchema = z.object({
+  body: z.string().trim().min(1, '댓글을 입력해주세요.').max(500, '댓글은 500자 이내로 해주세요.'),
+});
+
 // ---- 피드백 좋아요/싫어요 ----
 export const feedbackVoteSchema = z.object({
   vote: z.enum(['like', 'dislike']),

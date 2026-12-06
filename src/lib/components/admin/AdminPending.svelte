@@ -1,10 +1,10 @@
 <script lang="ts">
   import AdminHead from './AdminHead.svelte';
+  import SectionHead from '../SectionHead.svelte';
   import StateMessage from '../StateMessage.svelte';
   import { Check, X } from 'lucide-svelte';
   import { fetchPendingUsers, approveUser, rejectUser, fetchGroups, type PendingUser } from '../../store.svelte';
-  import Avatar from '../Avatar.svelte';
-  import PrimaryGroupBadge from '../PrimaryGroupBadge.svelte';
+  import ProfileIdentity from '../ProfileIdentity.svelte';
 
   let pendingUsers = $state<PendingUser[]>([]);
   let pendingLoading = $state(false);
@@ -74,10 +74,7 @@
 
 <AdminHead title="가입 승인" subtitle="가입 승인 대기 중인 사용자">
 <section class="pending-section" id="pending-section" aria-label="가입 승인">
-  <div class="pending-head">
-    <span class="pending-title">가입 승인</span>
-    <span class="pending-count">{pendingUsers.length}건</span>
-  </div>
+  <SectionHead title="가입 승인" countText={pendingUsers.length > 0 ? `${pendingUsers.length}건` : ''} />
   {#if pendingError}
     <StateMessage kind="error" text={pendingError} />
   {/if}
@@ -89,12 +86,7 @@
     <ul class="pending-list">
       {#each pendingUsers as u (u.id)}
         <li class="pending-item">
-          <Avatar size="sm" name={u.name} avatar={u.avatar} />
-          <div class="pending-body">
-            <span class="pending-name">{u.name}</span>
-            <PrimaryGroupBadge groupName={u.primary_group?.name} />
-            <span class="pending-username">@{u.username}</span>
-          </div>
+          <ProfileIdentity name={u.name} avatar={u.avatar} primaryGroupName={u.primary_group?.name} subtitle={`@${u.username}`} size="sm" />
           <div class="pending-actions">
             <select
               class="pending-group-select"

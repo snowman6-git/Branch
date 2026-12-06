@@ -1,12 +1,11 @@
 import type { Hono } from 'hono';
-import { getDocById, createDoc, updateDoc, incrementViews, getDocHistory, getHistoryEntry, updateHistoryEntry, recordHistory, getDocRevisions, getRevisionById, getRevisionBeforeId, rollBackDoc, getUserById, deleteDoc, setDocPassword } from '../db';
+import { getDocById, createDoc, updateDoc, getDocHistory, getHistoryEntry, updateHistoryEntry, recordHistory, getDocRevisions, getRevisionById, getRevisionBeforeId, rollBackDoc, getUserById, deleteDoc, setDocPassword, recordDocView, listDocViewers, countDocViews } from '../db';
 import { triggerCleanupOnDelete } from '../lib/orphans';
 import { lineDiffStructured, capDiffLines } from '../diff';
 import { hashPassword, verifyPassword, signDocAuthToken, getSessionSecret } from '../auth';
 import { createDocSchema, updateDocSchema, unlockDocSchema, docPasswordSchema, customHistorySchema, updateHistoryEntrySchema, validate } from '../schemas';
-import { serialize, isDocLocked, currentUserId, timeAgo, shouldIncrementView } from '../lib/helpers';
+import { serialize, isDocLocked, currentUserId, timeAgo } from '../lib/helpers';
 import { requireAuth, requireAdmin } from '../lib/session';
-import { getClientIp } from '../ratelimit';
 import { countImages, MAX_IMAGES } from '../lib/uploads';
 import { publishEvent } from '../events';
 
@@ -309,15 +308,29 @@ export function registerDocRoutes(app: Hono) {
     return c.json({ doc: serialize(result.doc) });
   });
 
+  app.get('/api/docs/:id/viewers', (c) => {
+    const id = Number(c.req.param('id'));
+    if (!Number.isInteger(id) || id <= 0) return c.json({ error: '잘못된 문서 id예요.' }, 400);
+    const row = getDocById(id);
+    if (!row) return c.json({ error: '문서를 찾을 수 없어요.' }, 404);
+    const locked = isDocLocked(c, row);
+    // 잠긴 문서 — 뷰어 목록은 숨김 (볼 수 없음)
+    if (locked) return c.json({ viewers: [], count: 0, locked: true });
+    const viewers = listDocViewers(id, 20);
+    const count = countDocViews(id);
+    return c.json({ viewers, count });
+  });
+
   app.post('/api/docs/:id/view', (c) => {
     const id = Number(c.req.param('id'));
     if (!Number.isInteger(id) || id <= 0) return c.json({ error: '잘못된 문서 id예요.' }, 400);
     const uid = currentUserId(c);
     const row = getDocById(id);
     if (!row) return c.json({ error: '문서를 찾을 수 없어요.' }, 404);
-    // 로그인 유저 + IP 유니크 — 1시간 윈도우 내 중복 증가 방지 (게스트는 증가 없음)
-    if (uid && shouldIncrementView(uid, getClientIp(c), id)) {
-      incrementViews(id);
+    // 로그인 유저 — 문서 열람 기록 (유니크 — 같은 유저가 같은 문서를 여러 번 봐도 1회)
+    // 잠긴 문서 — 문서를 볼 수 없으므로 기록 없음 (게스트도 기록 없음)
+    if (uid && !isDocLocked(c, row)) {
+      recordDocView(id, uid);
     }
     const fresh = getDocById(id)!;
     return c.json({ doc: serialize(fresh, { locked: isDocLocked(c, fresh) }) });

@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { House, FileText, CircleEllipsis, ChevronRight, Menu, Search, X, Lock, MessageSquare, GraduationCap, ListChecks, HardDrive, Clock, Gauge, Users } from 'lucide-svelte';
-  import Avatar from './lib/components/Avatar.svelte';
-  import PrimaryGroupBadge from './lib/components/PrimaryGroupBadge.svelte';
+  import { House, FileText, CircleEllipsis, Menu, Search, X, Lock, MessageSquare, GraduationCap, ListChecks, HardDrive, Clock, Gauge, Users, Bell } from 'lucide-svelte';
+  import ProfileFoot from './lib/components/ProfileFoot.svelte';
   import { fade, fly } from 'svelte/transition';
   import { onMount } from 'svelte';
   import Sidebar from './lib/components/Sidebar.svelte';
@@ -13,11 +12,13 @@
   import PatchNotesView from './lib/components/PatchNotesView.svelte';
   // 관리자 뷰 — 동적 import 사용 (템플릿의 {#await}에서 로드 — 일반 사용자 첫 화면에서 제외)
   import FeedbackView from './lib/components/FeedbackView.svelte';
+  import NotificationsView from './lib/components/NotificationsView.svelte';
   import SearchOverlay from './lib/components/SearchOverlay.svelte';
   import NewDocSheet from './lib/components/NewDocSheet.svelte';
   import AuthGate from './lib/components/AuthGate.svelte';
+  import SetupScreen from './lib/components/SetupScreen.svelte';
   import PendingGate from './lib/components/PendingGate.svelte';
-  import { store, docByTitle, loadAll, viewDoc, fetchPendingUsers, setMeTheme, startSSE, onSSEEvent, createDoc, fetchAnnouncements, createAnnouncement, deleteAnnouncement, type Announcement } from './lib/store.svelte';
+  import { store, docByTitle, loadAll, viewDoc, fetchPendingUsers, setMeTheme, startSSE, onSSEEvent, createDoc, fetchAnnouncements, createAnnouncement, deleteAnnouncement, fetchNotifications, type Announcement } from './lib/store.svelte';
   import GlobalBanner from './lib/components/GlobalBanner.svelte';
   import AnnouncementsModal from './lib/components/AnnouncementsModal.svelte';
   import GuestGate from './lib/components/GuestGate.svelte';
@@ -27,6 +28,7 @@
   import { linkModal } from './lib/linkModal.svelte';
   import type { View, Doc } from './lib/types';
   import { stripZalgo } from './lib/text';
+  import { stripMarkdown } from './lib/markdown';
 
   // ---- theme — 게스트는 localStorage, 로그인 계정은 계정에 저장 ----
   let theme = $state<'light' | 'dark'>(
@@ -67,6 +69,7 @@
     if (raw === 'tutorial') return { view: 'tutorial' };
     if (raw === 'patchnotes') return { view: 'patchnotes' };
     if (raw === 'feedback') return { view: 'feedback' };
+    if (raw === 'notifications') return { view: 'notifications' };
     if (raw === 'admin/stats') return { view: 'admin-stats' };
     if (raw === 'admin/pending') return { view: 'admin-pending' };
     if (raw === 'admin/ratelimit') return { view: 'admin-ratelimit' };
@@ -85,6 +88,7 @@
     if (view === 'tutorial') return '/tutorial';
     if (view === 'patchnotes') return '/patchnotes';
     if (view === 'feedback') return '/feedback';
+    if (view === 'notifications') return '/notifications';
     if (view === 'admin-stats') return '/admin/stats';
     if (view === 'admin-pending') return '/admin/pending';
     if (view === 'admin-ratelimit') return '/admin/ratelimit';
@@ -130,6 +134,7 @@
   function goTutorial() { navigate({ view: 'tutorial' }); }
   function goPatchNotes() { navigate({ view: 'patchnotes' }); }
   function goFeedback() { if (!requireLogin()) return; navigate({ view: 'feedback' }); }
+  function goNotifications() { if (!requireLogin()) return; mountToastDismissed = true; notificationToast = ''; navigate({ view: 'notifications' }); }
   function goAdminStats() { navigate({ view: 'admin-stats' }); }
   function goAdminPending() { navigate({ view: 'admin-pending' }); }
   function goAdminRateLimit() { navigate({ view: 'admin-ratelimit' }); }
@@ -161,14 +166,29 @@
     if (e.type === 'announcement') void loadAnnouncements();
   });
 
+  // ---- 게스트 세션 쿠키 — 비로그인 유저 식별 (브라우저당 1개, 만료 1년) ----
+  function ensureGuestCookie() {
+    if (document.cookie.match(/(?:^|;\s*)branch_guest=/)) return;
+    const id = 'g_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    document.cookie = `branch_guest=${encodeURIComponent(id)}; Path=/; Max-Age=${60 * 60 * 24 * 365}; SameSite=Lax`;
+  }
+
   // ---- 데이터 + SSE — 마운트 1회 ($effect 대신 onMount — 리액티브 루프 방지) ----
   onMount(() => {
+    ensureGuestCookie();
     loadAll();
     startSSE();
     void loadAnnouncements();
     // 가입 요청 이벤트 — 토스트 숫자 갱신
     const unsub = onSSEEvent((e) => {
       if (e.type === 'pending') void checkPending();
+      if (e.type === 'notification' && e.notification) {
+        // 내 알림만 — 라이브 토스트 + 배지 갱신
+        if (store.me && e.notification.user_id === store.me.id) {
+          showNotificationToast(e.notification.body);
+          void loadNotifications();
+        }
+      }
     });
     return () => unsub();
   });
@@ -220,7 +240,7 @@
     password?: string;
     groups?: Array<{ id: number; name: string }>;
     parent: string | null;
-    type?: '포크';
+    type?: '브랜치';
   };
   let pendingDraft = $state<Draft | null>(null);
   let autoEdit = $state(false);
@@ -301,6 +321,7 @@
   function goTutorialM() { closeDrawer(); goTutorial(); }
   function goPatchNotesM() { closeDrawer(); goPatchNotes(); }
   function goFeedbackM() { closeDrawer(); goFeedback(); }
+  function goNotificationsM() { closeDrawer(); goNotifications(); }
   function goAdminStatsM() { closeDrawer(); goAdminStats(); }
   function goAdminPendingM() { closeDrawer(); goAdminPending(); }
   function goAdminRateLimitM() { closeDrawer(); goAdminRateLimit(); }
@@ -356,6 +377,38 @@
     if (uid) void checkPending();
   });
 
+  // ---- 알림 — 라이브 토스트 + 배지 + 로그인 시점 마운트 토스트 ----
+  let unreadCount = $state(0);
+  let notificationToast = $state('');
+  let mountToastDismissed = $state(false);
+  let prevUnread = $state(0);
+  let notificationToastTimer: any = null;
+  function showNotificationToast(msg: string) {
+    notificationToast = msg;
+    if (notificationToastTimer) clearTimeout(notificationToastTimer);
+    notificationToastTimer = setTimeout(() => { notificationToast = ''; }, 4000);
+  }
+
+  async function loadNotifications() {
+    if (!store.me) { unreadCount = 0; prevUnread = 0; mountToastDismissed = false; return; }
+    try {
+      const res = await fetchNotifications();
+      // 건수 변화 시 마운트 토스트 다시 표시 (새 알림 / 로그인 시점)
+      if (res.unreadCount > 0 && res.unreadCount !== prevUnread) mountToastDismissed = false;
+      prevUnread = res.unreadCount;
+      unreadCount = res.unreadCount;
+    } catch {
+      unreadCount = 0;
+    }
+  }
+
+  $effect(() => {
+    const uid = store.me?.id;
+    if (uid) void loadNotifications();
+  });
+
+
+
   function goToPendingSection() {
     toastDismissed = true;
     navigate({ view: 'admin-pending' });
@@ -377,12 +430,12 @@
 
   // ---- sheet ----
   let sheetOpen = $state(false);
-  let sheetMode = $state<'new' | 'fork'>('new');
-  let forkOrigin = $state('');
-  function openSheet(mode: 'new' | 'fork', origin = '') {
+  let sheetMode = $state<'new' | 'branch'>('new');
+  let branchOrigin = $state('');
+  function openSheet(mode: 'new' | 'branch', origin = '') {
     if (!requireLogin()) return;
     sheetMode = mode;
-    forkOrigin = origin || currentDoc;
+    branchOrigin = origin || currentDoc;
     sheetOpen = true;
   }
   function closeSheet() { sheetOpen = false; }
@@ -441,23 +494,21 @@
     }
   });
 
+  // 첫 설치 — 유저 0명 — 초기 설정 화면으로 대체
+  const freshInstall = $derived(store.loaded && store.stats.users === 0 && !store.me);
+
   // ---- 페이지 메타태그 — 제목 + 본문 미리보기 ----
   function docPreview(doc: Doc | undefined): string {
     if (!doc) return '너와 나, 우리를 기록하는 나무';
     if (doc.visibility === 'password' && doc.hasPassword) return '비밀번호 입력이 필요한 문서입니다.';
     if (doc.visibility === 'members') return '로그인이 필요한 문서입니다.';
     if (doc.sub?.trim()) return stripZalgo(doc.sub.trim());
-    const text = doc.body
-      .replace(/```[\s\S]*?```/g, ' ')
-      .replace(/`([^`]*)`/g, '$1')
-      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .replace(/^#{1,6}\s+/gm, '')
-      .replace(/^>\s?/gm, '')
-      .replace(/^[-*+]\s+/gm, '')
-      .replace(/\*\*?([^*]+)\*\*?/g, '$1')
-      .replace(/_([^_]+)_/g, '$1')
+    const text = stripMarkdown(
+      doc.body
+        .replace(/```[\s\S]*?```/g, ' ')
+        .replace(/`([^`]*)`/g, '$1')
+    )
       .replace(/<[^>]+>/g, '')
-      .replace(/\s+/g, ' ')
       .trim();
     if (!text) return doc.title;
     const clean = stripZalgo(text);
@@ -507,6 +558,9 @@
     } else if (view === 'feedback') {
       title = 'Branch: 피드백';
       preview = '앱에 대한 의견이나 제안을 남겨주세요.';
+    } else if (view === 'notifications') {
+      title = 'Branch: 알림';
+      preview = '내 피드백 변경과 댓글 알림';
     } else if (view === 'admin-stats') {
       title = 'Branch: 서버 통계';
       preview = 'DB 크기 · 트래픽 · 서버 로그';
@@ -541,6 +595,7 @@
 <div class="app" onclick={handleLinkClick}>
   <Sidebar
     {view}
+    unreadCount={unreadCount}
     onHome={goHome}
     onMyDocs={goMyDocs}
     onProfile={goProfile}
@@ -548,6 +603,7 @@
     onTutorial={goTutorial}
     onPatchNotes={goPatchNotes}
     onFeedback={goFeedback}
+    onNotifications={goNotifications}
     onAdminStats={goAdminStats}
     onAdminPending={goAdminPending}
     onAdminRateLimit={goAdminRateLimit}
@@ -560,7 +616,7 @@
       {currentDoc}
       {theme}
       onThemeToggle={toggleTheme}
-      onFork={() => openSheet('fork', currentDoc)}
+      onBranch={() => openSheet('branch', currentDoc)}
       onNewDoc={() => openSheet('new')}
       onCrumb={(t: string) => goDoc(t)}
       onHome={goHome}
@@ -607,7 +663,7 @@
                 onSaveDraft={pendingDraft ? handleSaveDraft : undefined}
                 onCancelDraft={pendingDraft ? handleCancelDraft : undefined}
                 saveSignal={saveSignal}
-                onFork={() => openSheet('fork', currentDoc)}
+                onBranch={() => openSheet('branch', currentDoc)}
                 onCrumb={(t: string) => goDoc(t)}
                 onDelete={() => goHome()}
                 onRequireLogin={() => requireLogin()}
@@ -631,10 +687,23 @@
           {#if guest}
             <GuestGate message="프로필 설정은 로그인한 사용자만 볼 수 있어요." onLogin={() => (authModalOpen = true)} />
           {:else}
-            <ProfileView {theme} onThemeToggle={toggleTheme} />
+            <ProfileView {theme} onThemeToggle={toggleTheme} onDocClick={(t) => goDoc(t)} />
           {/if}
         {:else if view === 'tutorial'}
-          <SidePlaceholder kind="tutorial" />
+          {#if docByTitle('브랜치 튜토리얼')}
+            {#await import('./lib/components/DocView.svelte') then mod}
+              <mod.default
+                doc={docByTitle('브랜치 튜토리얼')}
+                saveSignal={saveSignal}
+                onBranch={() => openSheet('branch', '브랜치 튜토리얼')}
+                onCrumb={() => goTutorial()}
+                onDelete={() => goHome()}
+                onRequireLogin={() => requireLogin()}
+              />
+            {/await}
+          {:else}
+            <SidePlaceholder kind="tutorial" />
+          {/if}
         {:else if view === 'patchnotes'}
           <PatchNotesView announcement={latestAnnouncement} />
         {:else if view === 'feedback'}
@@ -642,6 +711,12 @@
             <GuestGate message="피드백은 로그인한 사용자만 볼 수 있어요." onLogin={() => (authModalOpen = true)} />
           {:else}
             <FeedbackView />
+          {/if}
+        {:else if view === 'notifications'}
+          {#if guest}
+            <GuestGate message="알림은 로그인한 사용자만 볼 수 있어요." onLogin={() => (authModalOpen = true)} />
+          {:else}
+            <NotificationsView onUnreadChange={(n) => (unreadCount = n)} />
           {/if}
         {:else if view === 'admin-stats'}
           {#if guest}
@@ -688,10 +763,23 @@
         {/if}
       {/if}
     </div>
+
+    <footer class="app-foot">
+      <span class="app-foot-copy">© 2026 브랜치</span>
+      <span class="app-foot-sep" aria-hidden="true">·</span>
+      <span class="app-foot-credit">Creators: <a class="app-foot-link" href="https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored" target="_blank" rel="noopener noreferrer">Inkling2-mini-uncensored</a><span class="app-foot-sep" aria-hidden="true">&nbsp;/&nbsp;</span><a class="app-foot-link" href="https://github.com/snowman6-git" target="_blank" rel="noopener noreferrer">snowman6-git</a></span>
+    </footer>
   </div>
 </div>
 
-<Toast count={toastDismissed ? 0 : pendingCount} onClick={goToPendingSection} onDismiss={() => (toastDismissed = true)} />
+{#if notificationToast}
+  <div class="doc-toast" role="status" aria-live="polite">
+    <span class="doc-toast-text">{notificationToast}</span>
+    <button class="doc-toast-close" type="button" aria-label="알림 닫기" onclick={() => { notificationToast = ''; }}>×</button>
+  </div>
+{/if}
+<Toast count={toastDismissed ? 0 : pendingCount} title={`가입 요청 ${pendingCount}건`} subtitle="관리자 승인이 필요해요" icon="clock" onClick={goToPendingSection} onDismiss={() => (toastDismissed = true)} />
+<Toast count={mountToastDismissed ? 0 : unreadCount} title={`알림 ${unreadCount}건`} subtitle="탭을 눌러 확인하세요" icon="bell" onClick={goNotifications} onDismiss={() => (mountToastDismissed = true)} />
 
 {#if drawerOpen}
   <button class="drawer-scrim" transition:fade={{ duration: 180 }} role="button" tabindex="0" aria-label="사이드바 닫기" onclick={closeDrawer} onkeydown={(e) => { if (e.key === 'Escape') closeDrawer(); }}></button>
@@ -732,6 +820,13 @@
         <MessageSquare size={15} strokeWidth={2.2}/>
         <span>피드백</span>
       </button>
+      <button class="menu-item" class:active={view === 'notifications'} type="button" onclick={goNotificationsM} aria-label={`알림${unreadCount ? ` ${unreadCount}건 읽지 않음` : ''}`}>
+        <Bell size={15} strokeWidth={2.2}/>
+        <span class="menu-label">알림</span>
+        {#if unreadCount && unreadCount > 0}
+          <span class="menu-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
+        {/if}
+      </button>
       <button class="menu-item placeholder" type="button" disabled>
         <CircleEllipsis size={15} strokeWidth={2.2}/>
         <span>···(추가)</span>
@@ -758,14 +853,7 @@
         </div>
       {/if}
     </nav>
-    <button class="sidebar-foot drawer-foot" type="button" onclick={goProfileM} aria-label="프로필 설정">
-      <Avatar avatar={drawerAvatar} name={drawerName} size="sm" initial={drawerInitial} />
-      <div class="foot-body">
-        <div class="foot-name">{drawerName}<PrimaryGroupBadge groupName={drawerPrimaryGroupName} /></div>
-        <div class="foot-role">{drawerRole}</div>
-      </div>
-      <ChevronRight class="foot-chev" size={13} strokeWidth={2.5}/>
-    </button>
+    <ProfileFoot name={drawerName} initial={drawerInitial} avatar={drawerAvatar} role={drawerRole} primaryGroupName={drawerPrimaryGroupName} onClick={goProfileM} />
   </aside>
 {/if}
 
@@ -773,20 +861,26 @@
   open={searchOpen}
   onClose={closeSearch}
   onSelect={(t: string) => { closeSearch(); goDoc(t); }}
-  onFork={(t: string) => { closeSearch(); openSheet('fork', t); }}
+  onBranch={(t: string) => { closeSearch(); openSheet('branch', t); }}
 />
 
 <NewDocSheet
   open={sheetOpen}
   mode={sheetMode}
-  origin={forkOrigin}
+  origin={branchOrigin}
   isDocView={view === 'doc'}
   currentTitle={currentDoc}
   onClose={closeSheet}
   onCreated={handleCreated}
 />
 
-{#if authModalOpen && guest}
+{#if freshInstall}
+  <div class="setup-overlay">
+    <SetupScreen />
+  </div>
+{/if}
+
+{#if authModalOpen && !freshInstall && guest}
   <AuthGate modal onClose={() => authModalOpen = false} />
 {/if}
 <LinkModal />

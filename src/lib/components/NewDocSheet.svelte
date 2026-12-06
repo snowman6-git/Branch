@@ -19,12 +19,12 @@
     onCreated,
   }: {
     open: boolean;
-    mode: 'new' | 'fork';
+    mode: 'new' | 'branch';
     origin: string;
     isDocView: boolean;
     currentTitle: string;
     onClose: () => void;
-    onCreated?: (draft: { title: string; visibility: 'public' | 'password' | 'members'; password?: string; groups?: Array<{ id: number; name: string }>; parent: string | null; type?: '포크' }) => void;
+    onCreated?: (draft: { title: string; visibility: 'public' | 'password' | 'members'; password?: string; groups?: Array<{ id: number; name: string }>; parent: string | null; type?: '브랜치' }) => void;
   } = $props();
 
   let title = $state('');
@@ -61,8 +61,8 @@
       if (defaultVisibility === 'members') {
         selectedGroups = (store.me?.default_groups ?? []).map((g) => g.id);
       }
-      if (mode === 'fork') {
-        title = (origin || currentTitle) + ' (포크)';
+      if (mode === 'branch') {
+        title = (origin || currentTitle) + ' (브랜치)';
         parent = '';
       } else {
         title = '';
@@ -72,9 +72,9 @@
     wasOpen = open;
   });
 
-  const isFork = $derived(mode === 'fork');
-  const previewType = $derived(isFork ? '포크' : parent === '' ? '루트' : '브랜치');
-  const previewParent = $derived(isFork ? (origin || currentTitle) : parent);
+  const isBranch = $derived(mode === 'branch');
+  const previewType = $derived(isBranch ? '브랜치' : parent === '' ? '루트' : '브랜치');
+  const previewParent = $derived(isBranch ? (origin || currentTitle) : parent);
 
   async function handleCreate() {
     const trimmed = title.trim();
@@ -112,8 +112,8 @@
       visibility,
       password: visibility === 'password' ? password.trim() : undefined,
       groups: groupsFull,
-      parent: isFork ? (origin || currentTitle) : (parent || null),
-      type: isFork ? '포크' : undefined,
+      parent: isBranch ? (origin || currentTitle) : (parent || null),
+      type: isBranch ? '브랜치' : undefined,
     });
   }
 
@@ -172,17 +172,17 @@
   <button class="backdrop-scrim open" transition:fade={{ duration: 180 }} type="button" aria-label="닫기" onclick={onClose}></button>
   <aside class="sheet open" transition:fly={{ x: 420, duration: 280 }}>
     <div class="sheet-head">
-      <h2 id="sheetTitle">{isFork ? '포크하기' : '새 문서'}</h2>
+      <h2 id="sheetTitle">{isBranch ? '브랜치' : '새 문서'}</h2>
       <button class="x-btn" type="button" onclick={onClose} aria-label="닫기">
         <X size={16} strokeWidth={2.4}/>
       </button>
     </div>
     <div class="sheet-body">
       <div class="field">
-        <label for="docName">{isFork ? '포크 제목' : '제목'}</label>
+        <label for="docName">{isBranch ? '브랜치 제목' : '제목'}</label>
         <input type="text" id="docName" bind:this={titleInput} bind:value={title} maxlength="100" />
       </div>
-      {#if !isFork}
+      {#if !isBranch}
         <div class="field">
           <label for="parentSelect">상위문서</label>
           <Dropdown
@@ -191,13 +191,13 @@
             placeholder="새 문서"
             options={[{ value: '', label: '새 문서', isNew: true }, ...DOCS.map((d) => ({ value: d.title, label: d.title, type: d.type }))]}
           />
-          <p class="field-hint">상위문서를 고르면 브랜치가, 비우면 루트가 돼요. 포크는 원본의 별도 복사본이에요.</p>
+          <p class="field-hint">상위문서를 고르면 브랜치가, 비우면 루트가 돼요. 브랜치는 현 문서의 하위문서예요.</p>
         </div>
       {:else}
         <div class="field">
           <span class="field-label" id="originLabel">원본 (읽기 전용)</span>
           <div class="origin-card" role="group" aria-labelledby="originLabel">{previewParent}</div>
-          <p class="field-hint">포크는 원본과 분리되지만, 원본 추적은 유지해요.</p>
+          <p class="field-hint">브랜치는 현 문서의 하위문서예요. 원본과 연결을 유지해요.</p>
         </div>
       {/if}
       <div class="field">
@@ -274,10 +274,10 @@
               <strong>루트 문서</strong>가 생성됩니다.
             {:else}
               <strong>{previewParent}</strong>
-              {previewType === '브랜치' ? '의 하위 문서로' : '의 독립 복사본으로'} 생성됩니다.
+              의 하위 문서로 생성됩니다.
             {/if}
           </div>
-          <div>{previewType === '루트' ? '최상위 문서이므로 상위문서가 없습니다.' : previewType === '브랜치' ? '상위문서를 유지하며 변경 시 알림을 받습니다.' : '원본과 분리되며, 원본 추적은 유지됩니다.'}</div>
+          <div>{previewType === '루트' ? '최상위 문서이므로 상위문서가 없습니다.' : '상위문서를 유지하며 변경 시 알림을 받습니다.'}</div>
         </div>
       </div>
     </div>

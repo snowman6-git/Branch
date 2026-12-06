@@ -7,6 +7,7 @@ export interface PresenceEntry {
   color: string;
   lastSeen: number;
   editing: boolean;
+  guest?: boolean;
 }
 
 export interface PresenceState {
@@ -16,6 +17,7 @@ export interface PresenceState {
 
 const presenceByDoc = new Map<number, Map<number, PresenceEntry>>();
 const STALE_MS = 90_000; // 90초 이상 못 본 유저는 정리 (백그라운드 탭은 ping이 1분 단위로 스로틀될 수 있음)
+const GUEST_STALE_MS = 30_000; // 게스트는 30초로 더 빨리 정리 (노이즈 감소)
 const PRESENCE_COLORS = [
   '#e07a5f', // 코랄
   '#81b29a', // 세이지
@@ -31,13 +33,13 @@ function colorForUser(userId: number): string {
   return PRESENCE_COLORS[userId % PRESENCE_COLORS.length];
 }
 
-export function joinPresence(docId: number, userId: number, name: string, avatar: string | null = null): PresenceEntry {
+export function joinPresence(docId: number, userId: number, name: string, avatar: string | null = null, opts?: { guest?: boolean }): PresenceEntry {
   let map = presenceByDoc.get(docId);
   if (!map) {
     map = new Map();
     presenceByDoc.set(docId, map);
   }
-  const entry: PresenceEntry = { userId, name, avatar, color: colorForUser(userId), lastSeen: Date.now(), editing: false };
+  const entry: PresenceEntry = { userId, name, avatar, color: colorForUser(userId), lastSeen: Date.now(), editing: false, guest: opts?.guest === true ? true : undefined };
   map.set(userId, entry);
   return entry;
 }
@@ -75,7 +77,8 @@ export function pruneStalePresence(): Array<{ docId: number; removed: number[] }
   for (const [docId, map] of presenceByDoc.entries()) {
     const toRemove: number[] = [];
     for (const [userId, entry] of map.entries()) {
-      if (now - entry.lastSeen > STALE_MS) toRemove.push(userId);
+      const limit = entry.guest ? GUEST_STALE_MS : STALE_MS;
+      if (now - entry.lastSeen > limit) toRemove.push(userId);
     }
     if (toRemove.length > 0) {
       for (const uid of toRemove) map.delete(uid);

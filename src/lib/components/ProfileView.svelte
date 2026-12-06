@@ -1,14 +1,15 @@
 <script lang="ts">
-  import { LogOut, Camera, Check, X, Pencil } from 'lucide-svelte';
-  import { store, logout, setMeName, setMeDefaults, setPrimaryGroup, fetchGroups } from '../store.svelte';
+  import { LogOut, Camera, Check, X, Pencil, FileText, Eye } from 'lucide-svelte';
+  import { store, logout, setMeName, setMeDefaults, setPrimaryGroup, fetchGroups, fetchMyViewedDocs } from '../store.svelte';
   import PageHead from './PageHead.svelte';
+  import SectionHead from './SectionHead.svelte';
   import Avatar from './Avatar.svelte';
   import AvatarCropModal from './AvatarCropModal.svelte';
   import GroupPicker from './GroupPicker.svelte';
   import PrimaryGroupBadge from './PrimaryGroupBadge.svelte';
   import { TERMS } from '../terms';
 
-  let { theme, onThemeToggle }: { theme: 'light' | 'dark'; onThemeToggle: () => void } = $props();
+  let { theme, onThemeToggle, onDocClick }: { theme: 'light' | 'dark'; onThemeToggle: () => void; onDocClick?: (title: string) => void } = $props();
 
   const name = $derived(store.me?.name ?? '게스트');
   const username = $derived(store.me?.username ?? '—');
@@ -137,6 +138,50 @@
   });
 
   let termsOpen = $state(false);
+
+  // ---- 내가 본 문서 — 1개 표시, 더보기 시 5개 + 페이지네이션 ----
+  const PAGE_SIZE = 5;
+  let viewedDocs = $state<Array<{ id: number; title: string; type: string; views: number; updatedAt: string }>>([]);
+  let viewedDocsTotal = $state(0);
+  let viewedDocsLoading = $state(false);
+  let viewedDocsExpanded = $state(false);
+  let viewedDocsPage = $state(1);
+
+  const VIEWED_PAGE_SIZE = PAGE_SIZE;
+  const totalPages = $derived(Math.max(1, Math.ceil(viewedDocsTotal / VIEWED_PAGE_SIZE)));
+
+  async function loadViewedDocs(expanded: boolean, page: number) {
+    if (!store.me) { viewedDocs = []; return; }
+    viewedDocsLoading = true;
+    try {
+      const limit = expanded ? PAGE_SIZE : 1;
+      const offset = expanded ? (page - 1) * PAGE_SIZE : 0;
+      const res = await fetchMyViewedDocs(limit, offset);
+      viewedDocs = res.docs.map((d) => ({ id: d.id, title: d.title, type: d.type, views: d.views, updatedAt: d.updatedAt }));
+      viewedDocsTotal = res.total;
+    } catch {
+      viewedDocs = [];
+      viewedDocsTotal = 0;
+    } finally {
+      viewedDocsLoading = false;
+    }
+  }
+
+  function expandViewedDocs() {
+    viewedDocsExpanded = true;
+    viewedDocsPage = 1;
+    void loadViewedDocs(true, 1);
+  }
+
+  function goViewedPage(page: number) {
+    if (page < 1 || page > totalPages) return;
+    viewedDocsPage = page;
+    void loadViewedDocs(true, page);
+  }
+
+  $effect(() => {
+    void loadViewedDocs(false, 1);
+  });
 </script>
 
 <PageHead kicker="프로필 설정" title="프로필 설정" subtitle={`${name} · @${username}`}>
@@ -173,6 +218,44 @@
       <div class="profile-role">@{username}</div>
     </div>
     <span class="profile-role-badge">{role}</span>
+  </div>
+
+  <div class="viewed-docs" aria-label="내가 본 문서">
+    <SectionHead title="내가 본 문서" countText={viewedDocsTotal > 0 ? `${viewedDocsTotal}개` : ''}>
+      {#snippet icon()}
+        <FileText size={14} strokeWidth={2.2}/>
+      {/snippet}
+    </SectionHead>
+    {#if viewedDocsLoading}
+      <p class="viewed-docs-empty">불러오는 중…</p>
+    {:else if viewedDocs.length === 0}
+      <p class="viewed-docs-empty">아직 본 문서가 없어요.</p>
+    {:else}
+      <ul class="viewed-docs-list">
+        {#each viewedDocs as d (d.id)}
+          <li>
+            <button class="viewed-doc-item" type="button" onclick={() => onDocClick?.(d.title)}>
+              <span class="viewed-doc-type">{d.type}</span>
+              <span class="viewed-doc-title">{d.title}</span>
+              <span class="viewed-doc-views"><Eye size={11} strokeWidth={2.2}/> {d.views}명 봤어요</span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+      {#if !viewedDocsExpanded}
+        {#if viewedDocsTotal > 1}
+          <button class="viewed-docs-more" type="button" onclick={expandViewedDocs}>
+            더보기 ({viewedDocsTotal}개 중 {viewedDocs.length}개 표시)
+          </button>
+        {/if}
+      {:else}
+        <div class="viewed-docs-pager">
+          <button class="viewed-docs-page-btn" type="button" disabled={viewedDocsPage <= 1} onclick={() => goViewedPage(viewedDocsPage - 1)}>이전</button>
+          <span class="viewed-docs-page-info">{viewedDocsPage} / {totalPages} 페이지</span>
+          <button class="viewed-docs-page-btn" type="button" disabled={viewedDocsPage >= totalPages} onclick={() => goViewedPage(viewedDocsPage + 1)}>다음</button>
+        </div>
+      {/if}
+    {/if}
   </div>
 
   <div class="my-roles" aria-label="내 역할">

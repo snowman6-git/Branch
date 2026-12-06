@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { Search, House, FileText, CircleEllipsis, ChevronRight, GraduationCap, ListChecks, HardDrive, Clock, Gauge, Users, MessageSquare } from 'lucide-svelte';
+  import { Search, House, FileText, CircleEllipsis, GraduationCap, ListChecks, HardDrive, Clock, Gauge, Users, MessageSquare, Bell } from 'lucide-svelte';
   import { store } from '../store.svelte';
-  import Avatar from './Avatar.svelte';
-  import PrimaryGroupBadge from './PrimaryGroupBadge.svelte';
+  import ProfileFoot from './ProfileFoot.svelte';
   import type { View } from '../types';
 
   const name = $derived(store.me?.name ?? '게스트');
@@ -13,6 +12,7 @@
 
   let {
     view,
+    unreadCount,
     onHome,
     onMyDocs,
     onProfile,
@@ -20,12 +20,14 @@
     onTutorial,
     onPatchNotes,
     onFeedback,
+    onNotifications,
     onAdminStats,
     onAdminPending,
     onAdminRateLimit,
     onAdminGroups,
   }: {
     view: View;
+    unreadCount?: number;
     onHome: () => void;
     onMyDocs: () => void;
     onProfile: () => void;
@@ -33,6 +35,7 @@
     onTutorial: () => void;
     onPatchNotes: () => void;
     onFeedback: () => void;
+    onNotifications: () => void;
     onAdminStats: () => void;
     onAdminPending: () => void;
     onAdminRateLimit: () => void;
@@ -79,6 +82,13 @@
       <MessageSquare size={15} strokeWidth={2.2}/>
       <span>피드백</span>
     </button>
+    <button class="menu-item" class:active={view === 'notifications'} type="button" onclick={onNotifications} aria-label={`알림${unreadCount ? ` ${unreadCount}건 읽지 않음` : ''}`}>
+      <Bell size={15} strokeWidth={2.2}/>
+      <span class="menu-label">알림</span>
+      {#if unreadCount && unreadCount > 0}
+        <span class="menu-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
+      {/if}
+    </button>
     <button class="menu-item placeholder" type="button" disabled>
       <CircleEllipsis size={15} strokeWidth={2.2}/>
       <span>···(추가)</span>
@@ -107,12 +117,5 @@
 
   </nav>
 
-  <button class="sidebar-foot" type="button" onclick={onProfile} aria-label="프로필 설정">
-    <Avatar {avatar} name={name} size="sm" initial={initial} />
-    <div class="foot-body">
-      <div class="foot-name">{name}<PrimaryGroupBadge groupName={primaryGroupName} /></div>
-      <div class="foot-role">{role}</div>
-    </div>
-    <ChevronRight class="foot-chev" size={13} strokeWidth={2.5}/>
-  </button>
+  <ProfileFoot {name} {initial} {avatar} {role} primaryGroupName={primaryGroupName} onClick={onProfile} />
 </aside>

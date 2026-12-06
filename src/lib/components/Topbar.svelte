@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { House, Search, Moon, Sun, GitFork, Plus, ChevronRight, Menu } from 'lucide-svelte';
+  import { House, Search, Moon, Sun, GitBranch, Plus, ChevronRight, Menu } from 'lucide-svelte';
   import type { View, DocType } from '../types';
   import { docPath } from '../store.svelte';
 
@@ -8,7 +8,7 @@
     currentDoc,
     theme,
     onThemeToggle,
-    onFork,
+    onBranch,
     onNewDoc,
     onCrumb,
     onHome,
@@ -19,7 +19,7 @@
     currentDoc: string;
     theme: 'light' | 'dark';
     onThemeToggle: () => void;
-    onFork: () => void;
+    onBranch: () => void;
     onNewDoc: () => void;
     onCrumb: (title: string) => void;
     onHome: () => void;
@@ -27,7 +27,7 @@
     onMenu: () => void;
   } = $props();
 
-  const viewName = $derived(view === 'home' ? '홈' : view === 'my-docs' ? '내 문서' : view === 'profile' ? '프로필 설정' : view === 'tutorial' ? '튜토리얼' : view === 'patchnotes' ? '패치노트' : view === 'feedback' ? '피드백' : view === 'admin-stats' ? '서버 통계' : view === 'admin-pending' ? '가입 승인' : view === 'admin-ratelimit' ? '레이트리밋' : view === 'admin-groups' ? '그룹 관리' : '');
+  const viewName = $derived(view === 'home' ? '홈' : view === 'my-docs' ? '내 문서' : view === 'profile' ? '프로필 설정' : view === 'tutorial' ? '튜토리얼' : view === 'patchnotes' ? '패치노트' : view === 'feedback' ? '피드백' : view === 'notifications' ? '알림' : view === 'admin-stats' ? '서버 통계' : view === 'admin-pending' ? '가입 승인' : view === 'admin-ratelimit' ? '레이트리밋' : view === 'admin-groups' ? '그룹 관리' : '');
   const crumbs = $derived(view === 'doc' ? docPath(currentDoc) : []);
 </script>
 
@@ -65,9 +65,9 @@
       <Sun class="ic-sun" size={17} strokeWidth={2}/>
     </button>
     {#if view === 'doc'}
-      <button class="btn btn-accent" type="button" onclick={onFork}>
-        <GitFork size={15} strokeWidth={2}/>
-        포크하기
+      <button class="btn btn-accent" type="button" onclick={onBranch}>
+        <GitBranch size={15} strokeWidth={2}/>
+        브랜치
       </button>
     {/if}
     <button class="btn btn-dark" type="button" onclick={onNewDoc}>

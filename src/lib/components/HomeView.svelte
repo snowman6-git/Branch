@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Plus, Search, Layers, Anchor, GitBranch, GitFork, Users } from 'lucide-svelte';
+  import { Plus, Search, Layers, Anchor, GitBranch, Users } from 'lucide-svelte';
   import Badge from './Badge.svelte';
   import { Lock } from 'lucide-svelte';
   import { store, docByTitle } from '../store.svelte';
@@ -55,10 +55,6 @@
     <div class="home-stat">
       <span class="badge-light branch" aria-label="브랜치"><GitBranch size={14} strokeWidth={2.1} aria-hidden="true"/></span>
       <strong>{stats.branch}</strong><em>브랜치</em>
-    </div>
-    <div class="home-stat">
-      <span class="badge-light fork" aria-label="포크"><GitFork size={14} strokeWidth={2.1} aria-hidden="true"/></span>
-      <strong>{stats.fork}</strong><em>포크</em>
     </div>
     <div class="home-stat">
       <span class="badge-light" aria-label="총 유저"><Users size={14} strokeWidth={2.1} aria-hidden="true"/></span>

@@ -15,8 +15,9 @@ export function timeAgo(iso: string): string {
   return iso.slice(0, 10);
 }
 
-export function serialize(row: DocRow, opts?: { locked?: boolean }) {
+export function serialize(row: DocRow, opts?: { locked?: boolean; summary?: boolean }) {
   const groups = row.visibility === 'members' ? getDocGroups(row.id).map((g) => ({ id: g.id, name: g.name })) : [];
+  const body = opts?.summary || opts?.locked ? '' : row.body;
   return {
     id: row.id,
     title: row.title,
@@ -27,7 +28,7 @@ export function serialize(row: DocRow, opts?: { locked?: boolean }) {
     views: row.views,
     updated: timeAgo(row.updated_at),
     created: timeAgo(row.created_at),
-    body: opts?.locked ? '' : row.body,
+    body,
     hasPassword: row.visibility === 'password' && !!row.password_hash,
     visibility: row.visibility ?? 'public',
     groups,
@@ -129,14 +130,3 @@ export function clearSessionCookie(c: any) {
   c.header('Set-Cookie', `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
 }
 
-// ---- 조회수 중복 방지 ----
-const viewCounts = new Map<string, number>();
-const VIEW_DEDUP_WINDOW_MS = 60 * 60 * 1000;
-export function shouldIncrementView(uid: number, ip: string, docId: number): boolean {
-  const key = `${uid}:${ip}:${docId}`;
-  const last = viewCounts.get(key);
-  const now = Date.now();
-  if (last && now - last < VIEW_DEDUP_WINDOW_MS) return false;
-  viewCounts.set(key, now);
-  return true;
-}
