@@ -1,7 +1,9 @@
 <script lang="ts">
   import { Copy, Check } from 'lucide-svelte';
+  import { highlightCode } from '../codeHighlighter';
 
   let { lang = '', text = '' }: { lang?: string; text?: string } = $props();
+  const highlighted = $derived(highlightCode(text, lang));
   let copied = $state(false);
   let failed = $state(false);
   let copyTimer: ReturnType<typeof setTimeout> | undefined = $state();
@@ -50,5 +52,5 @@
       {#if copied}<Check size={16} strokeWidth={2.4} color="#22c55e"/>{:else}<Copy size={15} strokeWidth={2.2}/>{/if}
     </button>
   </div>
-  <pre class={lang}><code>{text}</code></pre>
+  <pre class={lang}><code>{@html highlighted}</code></pre>
 </div>
