@@ -243,6 +243,11 @@ export function stats(): { total: number; root: number; branch: number; users: n
 }
 
 
+export function countChildren(id: number): number {
+  const row = db.query('SELECT COUNT(*) AS c FROM docs WHERE parent_id = ?').get(id) as { c: number };
+  return row.c;
+}
+
 export function deleteDoc(id: number): boolean {
   const res = db.query('DELETE FROM docs WHERE id = ?').run(id);
   return res.changes > 0;

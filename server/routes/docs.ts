@@ -1,5 +1,5 @@
 import type { Hono } from 'hono';
-import { getDocById, createDoc, updateDoc, getDocHistory, getHistoryEntry, updateHistoryEntry, recordHistory, getDocRevisions, getRevisionById, getRevisionBeforeId, rollBackDoc, getUserById, deleteDoc, setDocPassword, recordDocView, listDocViewers, countDocViews } from '../db';
+import { getDocById, createDoc, updateDoc, getDocHistory, getHistoryEntry, updateHistoryEntry, recordHistory, getDocRevisions, getRevisionById, getRevisionBeforeId, rollBackDoc, getUserById, deleteDoc, setDocPassword, recordDocView, listDocViewers, countDocViews, countChildren } from '../db';
 import { triggerCleanupOnDelete } from '../lib/orphans';
 import { lineDiffStructured, capDiffLines } from '../diff';
 import { hashPassword, verifyPassword, signDocAuthToken, getSessionSecret } from '../auth';
@@ -248,6 +248,8 @@ export function registerDocRoutes(app: Hono) {
     if (!row) return c.json({ error: '문서를 찾을 수 없어요.' }, 404);
     const isAdmin = user?.role === '관리자';
     if (row.author_id !== uid && !isAdmin) return c.json({ error: '본인이 작성한 문서만 삭제할 수 있어요.' }, 403);
+    const childCount = countChildren(id);
+    if (childCount > 0) return c.json({ error: `하위 문서가 ${childCount}개 있어요. 먼저 삭제하거나 이동하세요.`, children: childCount }, 409);
     const ok = deleteDoc(id);
     if (!ok) return c.json({ error: '문서 삭제에 실패했어요.' }, 500);
     try { triggerCleanupOnDelete(); } catch { /* 정리 실패는 무시 */ }
