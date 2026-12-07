@@ -749,13 +749,13 @@
         {:else}
           <HomeView onNewDoc={() => openSheet('new')} onSearch={openSearch} onDocClick={(t: string) => goDoc(t)} />
         {/if}
+        <footer class="app-foot">
+          <span class="app-foot-copy">© 2026 브랜치</span>
+          <span class="app-foot-sep" aria-hidden="true">·</span>
+          <span class="app-foot-credit">Creators: <a class="app-foot-link" href="https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored" target="_blank" rel="noopener noreferrer">Inkling2-mini-uncensored</a><span class="app-foot-sep" aria-hidden="true">&nbsp;/&nbsp;</span><a class="app-foot-link" href="https://github.com/snowman6-git" target="_blank" rel="noopener noreferrer">snowman6-git</a></span>
+        </footer>
       {/if}
     </div>
-    <footer class="app-foot">
-      <span class="app-foot-copy">© 2026 브랜치</span>
-      <span class="app-foot-sep" aria-hidden="true">·</span>
-      <span class="app-foot-credit">Creators: <a class="app-foot-link" href="https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored" target="_blank" rel="noopener noreferrer">Inkling2-mini-uncensored</a><span class="app-foot-sep" aria-hidden="true">&nbsp;/&nbsp;</span><a class="app-foot-link" href="https://github.com/snowman6-git" target="_blank" rel="noopener noreferrer">snowman6-git</a></span>
-    </footer>
 
   </div>
 </div>

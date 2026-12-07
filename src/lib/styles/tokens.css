@@ -47,7 +47,7 @@
   --code-bg: #efece5;
   --code-border: #e3ddd2;
   --code-text: #7c2d12;
-  --pre-bg: var(--th-background);
+  --pre-bg: #201b17;
   --pre-border: #322b24;
   --selected-bg: #fdf6ef;
   --scroll-thumb: rgba(0,0,0,.18);
@@ -95,7 +95,7 @@
   --code-bg: #262019;
   --code-border: #382e23;
   --code-text: #fdba74;
-  --pre-bg: var(--th-background);
+  --pre-bg: #0f0c09;
   --pre-border: #262019;
   --selected-bg: rgba(251,146,60,.08);
   --scroll-thumb: rgba(255,255,255,.18);
