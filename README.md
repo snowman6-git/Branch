@@ -39,6 +39,28 @@
 - 패치노트, 피드백, 알림
 - 튜토리얼 문서
 
+## 스크린샷
+
+### 가입 신청 토스트
+
+<img src="public/screenshots/signup-pending.png" alt="가입 신청 토스트" width="100%" />
+
+### 관리자 — 가입 승인
+
+<img src="public/screenshots/admin-pending.png" alt="관리자 가입 승인" width="100%" />
+
+### 피드백
+
+<img src="public/screenshots/feedback.png" alt="피드백" width="100%" />
+
+### 패치노트
+
+<img src="public/screenshots/patchnotes.png" alt="패치노트" width="100%" />
+
+### 환영합니다 문서
+
+<img src="public/screenshots/welcome.png" alt="환영합니다 문서" width="100%" />
+
 ## 스택
 
 - **Frontend**: Svelte 5 + Vite + TypeScript
