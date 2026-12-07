@@ -945,6 +945,12 @@
         if (entry.isIntersecting) visible.add(i);
         else visible.delete(i);
       }
+      // 스크롤 끝에 도달하면 마지막 헤딩을 활성화
+      const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
+      if (atBottom) {
+        activeTocIndex = toc.length - 1;
+        return;
+      }
       if (visible.size === 0) {
         // no headings visible — fall back to the last heading above the threshold
         const scrollerTop = scroller.getBoundingClientRect().top;
@@ -960,7 +966,12 @@
       activeTocIndex = Math.min(sorted[0], toc.length - 1);
     }, { root: scroller, rootMargin: '-90px 0px -70% 0px', threshold: 0 });
     for (const h of headings) observer.observe(h);
-    return () => observer.disconnect();
+    const onScroll = () => {
+      const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
+      if (atBottom) activeTocIndex = toc.length - 1;
+    };
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    return () => { observer.disconnect(); scroller.removeEventListener('scroll', onScroll); };
   });
 
   // 마크다운 렌더러 옵션 — 코드 블록 + 각주

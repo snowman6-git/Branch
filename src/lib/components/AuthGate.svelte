@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { GitFork, LoaderCircle, Check, X } from 'lucide-svelte';
+  import { LoaderCircle, Check, X } from 'lucide-svelte';
   import { fade, fly } from 'svelte/transition';
   import { login, signup } from '../store.svelte';
   import { TERMS } from '../terms';
@@ -65,7 +65,7 @@
       </button>
     {/if}
     <div class="auth-brand">
-      <div class="auth-mark"><GitFork size={22} color="#fff" strokeWidth={2.2}/></div>
+      <img class="auth-mark" src="/icon.svg" alt="" />
       <div class="auth-title">브랜치</div>
     </div>
 

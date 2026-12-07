@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { GitFork, Clock, CheckCircle2, XCircle } from 'lucide-svelte';
+  import { Clock, CheckCircle2, XCircle } from 'lucide-svelte';
   import { logout } from '../store.svelte';
 
   let {
@@ -18,7 +18,7 @@
 <div class="auth-gate">
   <div class="auth-card pending">
     <div class="auth-brand">
-      <div class="auth-mark"><GitFork size={22} color="#fff" strokeWidth={2.2}/></div>
+      <img class="auth-mark" src="/icon.svg" alt="" />
       <div class="auth-title">브랜치</div>
     </div>
 

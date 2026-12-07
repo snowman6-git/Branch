@@ -2,7 +2,7 @@
   // 최초 설치 설정 화면 — 전체 레이아웃: 사이드바(진행단계) + 본문(단계별 폼)
   // 1단계: 관리자 계정 생성 (아이디/닉네임/비밀번호)
   // 2단계: 서비스 설정 (첫 문서/그룹/약관/공지/테마)
-  import { GitFork, LoaderCircle, Check, Moon, Sun, ChevronRight, ChevronLeft, X, ZoomIn } from 'lucide-svelte';
+  import { LoaderCircle, Check, Moon, Sun, ChevronRight, ChevronLeft, X, ZoomIn } from 'lucide-svelte';
   import { fade, scale } from 'svelte/transition';
   import { fly } from 'svelte/transition';
   import { signup, setMeTheme, createDoc, createAnnouncement } from '../store.svelte';
@@ -186,7 +186,7 @@
 <div class="setup-shell" transition:fly={{ y: 12, duration: 280 }}>
   <aside class="setup-sidebar" aria-label="진행 단계">
     <div class="setup-brand">
-      <div class="setup-mark"><GitFork size={20} color="#fff" strokeWidth={2.2}/></div>
+      <img class="setup-mark" src="/icon.svg" alt="" />
       <div class="setup-brand-text">
         <span class="setup-brand-name">브랜치</span>
         <span class="setup-brand-sub">초기 설정</span>
