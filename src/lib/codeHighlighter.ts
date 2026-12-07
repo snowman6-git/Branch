@@ -49,7 +49,7 @@ export const themeCss = createThemeCss({
   dark: githubDark,
   darkSelector: '[data-theme="dark"]',
   lightSelector: ':root',
-  codeBlockSelector: '.code-wrap pre',
+  codeBlockSelector: '.th-code',
   includeBaseStyles: true,
 });
 
