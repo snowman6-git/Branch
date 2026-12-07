@@ -155,6 +155,7 @@ font-family: var(--font); font-size: 12.5px; line-height: 1.75;
 border: 1px solid var(--pre-border);
 }
 .doc-body pre .c { color: #8a827a; } .doc-body pre .k { color: #fbbf24; } .doc-body pre .v { color: #86efac; }
+.doc-body blockquote p { margin-bottom: 0; }
 .doc-body blockquote {
 margin: 0 0 22px; padding: 16px 20px;
 border-left: 4px solid var(--accent); background: var(--blockquote-bg);
