@@ -146,12 +146,12 @@ border-bottom: 1px solid var(--line); padding-bottom: 10px;
 .doc-body ol { margin: 0 0 20px; padding-left: 26px; }
 .doc-body ol li { margin-bottom: 7px; }
 .doc-body li:last-child { margin-bottom: 0; }
-.doc-body code { font-family: var(--mono); font-size: 12.5px; background: var(--code-bg); border: 1px solid var(--code-border); padding: 1.5px 6px; border-radius: 5px; color: var(--code-text); }
-.doc-body pre code { background: transparent; border: none; padding: 0; border-radius: 0; color: inherit; }
+.doc-body code { font-family: var(--font); font-size: 12.5px; background: var(--code-bg); border: 1px solid var(--code-border); padding: 1.5px 6px; border-radius: 5px; color: var(--code-text); }
+.doc-body pre code { background: transparent; border: none; padding: 0; border-radius: 0; color: inherit; font-family: var(--font); }
 .doc-body pre {
 background: var(--pre-bg); color: #f2ede6; border-radius: 12px;
 padding: 18px 22px; margin: 0 0 22px; overflow-x: auto;
-font-family: var(--mono); font-size: 12.5px; line-height: 1.75;
+font-family: var(--font); font-size: 12.5px; line-height: 1.75;
 border: 1px solid var(--pre-border);
 }
 .doc-body pre .c { color: #8a827a; } .doc-body pre .k { color: #fbbf24; } .doc-body pre .v { color: #86efac; }

@@ -103,8 +103,8 @@
   --accent-border: rgba(251,146,60,.4);
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
-/* 기본 폰트 — body/폼 요소에만 적용, mono/serif 클래스 규칙은 별도 클래스로 덮어씀 */
-body, button, input, textarea, select, optgroup, option, label, fieldset { font-family: var(--font); }
+/* 전역 폰트 — 모든 요소가 기본 폰트(Maplestory)로 렌더링되고, mono/serif 지정 규칙은 별도 클래스로 덮어씀 */
+* { font-family: var(--font); }
 html, body { height: 100%; }
 body {
   background: var(--paper);
