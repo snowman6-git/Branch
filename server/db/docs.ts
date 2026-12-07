@@ -6,10 +6,11 @@ import { recordHistory } from './history';
 import { lineDiff } from '../diff';
 import { hasZalgo } from '../../src/lib/text';
 
-export function listDocs(): DocRow[] {
+export function listDocs(opts?: { summary?: boolean }): DocRow[] {
+  const bodyCol = opts?.summary ? "'' AS body" : 'd.body';
   return db.query(`
     SELECT d.id, d.title, d.type, d.parent_id, p.title AS parent_title, d.depth,
-           d.summary, d.body, d.views, d.author, d.author_id, u.name AS author_name, d.password_hash, d.visibility, d.version, d.updated_at, d.created_at
+           d.summary, ${bodyCol}, d.views, d.author, d.author_id, u.name AS author_name, d.password_hash, d.visibility, d.version, d.updated_at, d.created_at
     FROM docs d
     LEFT JOIN docs p ON p.id = d.parent_id
     LEFT JOIN users u ON u.id = d.author_id
@@ -215,11 +216,12 @@ export function getDocGroups(docId: number): Array<{ id: number; name: string }>
 }
 
 
-export function searchDocs(q: string): DocRow[] {
+export function searchDocs(q: string, opts?: { summary?: boolean }): DocRow[] {
   const like = `%${q.trim()}%`;
+  const bodyCol = opts?.summary ? "'' AS body" : 'd.body';
   return db.query(`
     SELECT d.id, d.title, d.type, d.parent_id, p.title AS parent_title, d.depth,
-           d.summary, d.body, d.views, d.author, d.author_id, u.name AS author_name, d.password_hash, d.visibility, d.version, d.updated_at, d.created_at
+           d.summary, ${bodyCol}, d.views, d.author, d.author_id, u.name AS author_name, d.password_hash, d.visibility, d.version, d.updated_at, d.created_at
     FROM docs d
     LEFT JOIN docs p ON p.id = d.parent_id
     LEFT JOIN users u ON u.id = d.author_id

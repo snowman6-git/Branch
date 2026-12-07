@@ -22,7 +22,7 @@
 
   let {
     doc,
-    onFork,
+    onFork = undefined,
     onCrumb,
     onDelete = undefined,
     autoEdit = false,
@@ -34,7 +34,7 @@
     onRequireLogin = undefined,
   }: {
     doc: Doc;
-    onFork: () => void;
+    onFork?: () => void;
     onCrumb: (title: string) => void;
     onDelete?: () => void;
     autoEdit?: boolean;
@@ -1073,7 +1073,7 @@
               </span>
             </span>
           {/if}
-          <a class="parent-pill" href={doc.parent ? '#' : undefined} onclick={(e) => { if (doc.parent) { e.preventDefault(); onCrumb(doc.parent!); } }}>
+          <button class="parent-pill" type="button" disabled={!doc.parent} onclick={() => { if (doc.parent) onCrumb(doc.parent!); }}>
             {#if doc.parent}
               {#if parentType}
                 <span class="badge badge-light {parentTypeName}" aria-label={parentType}>
@@ -1091,7 +1091,7 @@
               </span>
               최상위 문서
             {/if}
-          </a>
+          </button>
           <span class="meta-item">
             <Layers size={12} strokeWidth={2} aria-hidden="true"/>
             {doc.depth}단
@@ -1214,7 +1214,7 @@
               <button class="editor-md-btn" type="button" onclick={insertFootnote} title="각주 추가" aria-label="각주 추가"><Superscript size={13} strokeWidth={2.2}/></button>
               <button class="editor-md-btn" type="button" onclick={insertLink} title="링크 추가" aria-label="링크 추가"><Link size={13} strokeWidth={2.2}/></button>
             </div>
-            <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" class="editor-file-input" hidden bind:this={fileInput} onchange={onImageSelected} aria-hidden="true" />
+            <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="editor-file-input" hidden bind:this={fileInput} onchange={onImageSelected} aria-hidden="true" />
             <div class="visibility-seg" role="radiogroup" aria-label="공개 유형">
               <button type="button" role="radio" aria-checked={draftVisibility === 'public'} class:active={draftVisibility === 'public'} onclick={() => setEditorVisibility('public')}>공개</button>
               <button type="button" role="radio" aria-checked={draftVisibility === 'password'} class:active={draftVisibility === 'password'} onclick={() => setEditorVisibility('password')}>일부공개</button>

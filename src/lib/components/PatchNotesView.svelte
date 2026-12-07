@@ -278,7 +278,7 @@
                 </div>
               {/if}
             </div>
-            <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" class="patchnote-file-input" hidden bind:this={fileInput} onchange={onImageSelected} aria-hidden="true" />
+            <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="patchnote-file-input" hidden bind:this={fileInput} onchange={onImageSelected} aria-hidden="true" />
           </div>
           <textarea
             bind:this={textareaEl}

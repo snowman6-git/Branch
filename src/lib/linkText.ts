@@ -4,7 +4,7 @@
  * Tokenizes `[[/path|보여줄 텍스트]]` into a `linkText` token with
  * `{ type: 'linkText', link, text }` — render via LinkText.svelte.
  */
-export function markedLinkText() {
+export function markedLinkText(): any {
   return {
     extensions: [
       {

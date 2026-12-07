@@ -1,7 +1,22 @@
 import type { Doc } from '../types';
+
 import { store } from './state.svelte';
 import { fetchJson, fetching, setFetching } from './http';
 import type { Me, Stats } from './types';
+
+// 얕은 비교 — docs/me/stats는 평면 구조, 배열은 원소 비교
+function shallowEqual(a: object | null | undefined, b: object | null | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  return ka.every((k) => {
+    const av = (a as Record<string, unknown>)[k], bv = (b as Record<string, unknown>)[k];
+    if (av === bv) return true;
+    if (Array.isArray(av) && Array.isArray(bv)) return av.length === bv.length && av.every((x, i) => shallowEqual(x, bv[i]));
+    return false;
+  });
+}
 
 export async function loadAll(): Promise<void> {
   if (fetching) return fetching;
@@ -21,13 +36,13 @@ export async function loadAll(): Promise<void> {
       const oldById = new Map(store.docs.map((d) => [d.id, d]));
       const mergedDocs = newDocs.map((d) => {
         const old = oldById.get(d.id);
-        return old && JSON.stringify(old) === JSON.stringify(d) ? old : d;
+        return old && shallowEqual(old, d) ? old : d;
       });
       if (mergedDocs.length !== store.docs.length || mergedDocs.some((d, i) => d !== store.docs[i])) {
         store.docs = mergedDocs;
       }
-      if (JSON.stringify(store.me) !== JSON.stringify(newMe)) store.me = newMe;
-      if (JSON.stringify(store.stats) !== JSON.stringify(statsRes)) store.stats = statsRes as Stats;
+      if (!shallowEqual(store.me, newMe)) store.me = newMe;
+      if (!shallowEqual(store.stats, statsRes)) store.stats = statsRes as Stats;
       store.loaded = true;
       store.loadError = null;
     } catch (e) {
@@ -57,7 +72,7 @@ export async function loadChangedDoc(docId: number): Promise<void> {
       return;
     }
     const old = store.docs.find((d) => d.id === docId);
-    if (old && JSON.stringify(old) !== JSON.stringify(newDoc)) {
+    if (old && !shallowEqual(old, newDoc)) {
       store.docs = store.docs.map((d) => (d.id === docId ? newDoc : d));
     }
   } catch {

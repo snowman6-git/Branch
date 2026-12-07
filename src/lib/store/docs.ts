@@ -4,6 +4,10 @@ import { fetchJson } from './http';
 import { loadAll } from './loadAll';
 import type { DiffLine, DiffPayload, DocVisibility } from './types';
 
+function replaceDoc(id: number, doc: Doc): void {
+  store.docs = store.docs.map((d) => (d.id === id ? doc : d));
+}
+
 export async function createDoc(input: { title: string; parent?: string | null; type?: DocType; visibility?: DocVisibility; groups?: number[]; password?: string; body?: string; summary?: string; memo?: string }): Promise<Doc> {
   const body = await fetchJson('/api/docs', {
     method: 'POST',
@@ -25,8 +29,7 @@ export async function updateDoc(id: number, input: { title?: string; summary?: s
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
-  const row = store.docs.find((d) => d.id === id);
-  if (row) Object.assign(row, body.doc as Doc);
+  if (body.doc) replaceDoc(id, body.doc as Doc);
   return body.doc as Doc;
 }
 
@@ -41,8 +44,7 @@ export async function unlockDoc(id: number, password: string): Promise<Doc> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ password }),
   });
-  const row = store.docs.find((d) => d.id === id);
-  if (row) Object.assign(row, body.doc as Doc);
+  if (body.doc) replaceDoc(id, body.doc as Doc);
   return body.doc as Doc;
 }
 
@@ -52,15 +54,13 @@ export async function setDocPassword(id: number, password: string | null): Promi
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ password }),
   });
-  const row = store.docs.find((d) => d.id === id);
-  if (row) Object.assign(row, body.doc as Doc);
+  if (body.doc) replaceDoc(id, body.doc as Doc);
   return body.doc as Doc;
 }
 
 export async function removeDocPassword(id: number): Promise<Doc> {
   const body = await fetchJson(`/api/docs/${id}/password`, { method: 'DELETE' });
-  const row = store.docs.find((d) => d.id === id);
-  if (row) Object.assign(row, body.doc as Doc);
+  if (body.doc) replaceDoc(id, body.doc as Doc);
   return body.doc as Doc;
 }
 
@@ -105,16 +105,14 @@ export async function rollbackRevision(docId: number, revisionId: number): Promi
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ revisionId }),
   });
-  const row = store.docs.find((d) => d.id === docId);
-  if (row && body.doc) Object.assign(row, body.doc as import('../types').Doc);
+  if (body.doc) replaceDoc(docId, body.doc as import('../types').Doc);
   return body.doc as import('../types').Doc;
 }
 
 export async function viewDoc(id: number): Promise<void> {
   try {
     const body = await fetchJson(`/api/docs/${id}/view`, { method: 'POST' });
-    const row = store.docs.find((d) => d.id === id);
-    if (row) Object.assign(row, body.doc as Doc);
+    if (body.doc) replaceDoc(id, body.doc as Doc);
   } catch {
     // 뷰 증가 실패는 조용히 무시 — 문서 이동은 이미 반영됨
   }

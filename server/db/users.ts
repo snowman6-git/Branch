@@ -12,7 +12,7 @@ export function getUserById(id: number): UserRow | undefined {
     .get(id) as UserRow | undefined;
 }
 
-export function createUser(input: { username: string; name: string; password_hash: string; role?: string; status?: string }): { user: UserRow } | { error: string; status: number } {
+export function createUser(input: { username: string; name: string; password_hash: string; status?: string }): { user: UserRow } | { error: string; status: number } {
   const username = input.username.trim().toLowerCase();
   const name = input.name.trim();
   if (!username) return { error: '아이디가 필요해요.', status: 400 };
@@ -23,7 +23,7 @@ export function createUser(input: { username: string; name: string; password_has
   const priorUsers = db.query('SELECT COUNT(*) AS c FROM users').get() as { c: number };
   // 첫 가입 — 관리자 계정 생성 (대부분의 앱이 첫 사용자를 관리자로 부여)
   const isFirst = priorUsers.c === 0;
-  const role = isFirst ? '관리자' : (input.role === '관리자' ? '관리자' : '사용자');
+  const role = isFirst ? '관리자' : '사용자';
   const status = isFirst ? 'approved' : (input.status ?? 'pending');
   const res = db.query(`
     INSERT INTO users (username, name, password_hash, role, status) VALUES (?, ?, ?, ?, ?)

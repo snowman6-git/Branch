@@ -328,6 +328,15 @@ db.exec(`
 `);
 
 db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_docs_parent_visibility ON docs(parent_id, visibility);
+  CREATE INDEX IF NOT EXISTS idx_doc_history_doc ON doc_history(doc_id);
+  CREATE INDEX IF NOT EXISTS idx_sessions_token_hash ON sessions(token_hash);
+  CREATE INDEX IF NOT EXISTS idx_doc_revisions_doc ON doc_revisions(doc_id);
+  CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
+  CREATE INDEX IF NOT EXISTS idx_doc_groups_group ON doc_groups(group_id);
+`);
+
+db.exec(`
   CREATE INDEX IF NOT EXISTS idx_feedback_comments_feedback ON feedback_comments(feedback_id, created_at)
 `);
 

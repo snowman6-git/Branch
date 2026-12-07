@@ -23,7 +23,19 @@ const DEFAULT_CONFIG: RateLimitConfig = {
 };
 
 // 로컬 개발용 IP — 레이트리밋 제외 (배포 시 제거 가능)
-export const EXCLUDED_IPS = ['127.0.0.1', '::1'];
+// EXCLUDED_IPS env (쉼표 구분)로 오버라이드 가능
+export const EXCLUDED_IPS = (process.env.EXCLUDED_IPS ?? '127.0.0.1,::1')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+// socket IP — 서버 fetch 핸들러가 주입 (TRUST_PROXY 미설정 시 사용)
+let socketIp: string | null = null;
+export function setSocketIp(ip: string | null): void {
+  // IPv4-mapped IPv6 (::ffff:127.0.0.1) → 127.0.0.1 정규화
+  if (ip && ip.startsWith('::ffff:')) ip = ip.slice(7);
+  socketIp = ip;
+}
 
 export function isExcludedIp(ip: string): boolean {
   return EXCLUDED_IPS.includes(ip);
@@ -107,11 +119,14 @@ export function checkRateLimit(ip: string, category: RateLimitCategory): { ok: b
 }
 
 export function getClientIp(c: { req: { header: (n: string) => string | undefined } }): string {
-  const fwd = c.req.header('x-forwarded-for');
-  if (fwd) return fwd.split(',')[0].trim();
-  const real = c.req.header('x-real-ip');
-  if (real) return real.trim();
-  return '127.0.0.1';
+  // x-forwarded-for/x-real-ip는 프록시 설정(TRUST_PROXY)이 있을 때만 신뢰
+  if (process.env.TRUST_PROXY) {
+    const fwd = c.req.header('x-forwarded-for');
+    if (fwd) return fwd.split(',')[0].trim();
+    const real = c.req.header('x-real-ip');
+    if (real) return real.trim();
+  }
+  return socketIp ?? '127.0.0.1';
 }
 
 // 엔드포인트 카테고리 判定

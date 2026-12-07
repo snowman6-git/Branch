@@ -4,10 +4,23 @@ import { triggerCleanupOnDelete } from '../lib/orphans';
 import { lineDiffStructured, capDiffLines } from '../diff';
 import { hashPassword, verifyPassword, signDocAuthToken, getSessionSecret } from '../auth';
 import { createDocSchema, updateDocSchema, unlockDocSchema, docPasswordSchema, customHistorySchema, updateHistoryEntrySchema, validate } from '../schemas';
-import { serialize, isDocLocked, currentUserId, timeAgo } from '../lib/helpers';
+import { serialize, isDocLocked, currentUserId, timeAgo, isSecureRequest } from '../lib/helpers';
 import { requireAuth, requireAdmin } from '../lib/session';
 import { countImages, MAX_IMAGES } from '../lib/uploads';
 import { publishEvent } from '../events';
+
+export function serializeHistory(h: any) {
+  return {
+    id: h.id,
+    action: h.action,
+    changes: h.changes,
+    diff: h.diff ?? null,
+    revisionId: h.revision_id ?? null,
+    at: h.at,
+    timeAgo: timeAgo(h.at),
+    user: h.user_name ? { id: h.user_id ?? null, name: h.user_name, username: h.user_username ?? '', avatar: h.user_avatar, primary_group: h.user_primary_group ? { id: h.user_primary_group_id!, name: h.user_primary_group } : null } : null,
+  };
+}
 
 export function registerDocRoutes(app: Hono) {
   app.get('/api/docs/:id', (c) => {
@@ -18,7 +31,7 @@ export function registerDocRoutes(app: Hono) {
     return c.json({ doc: serialize(row, { locked: isDocLocked(c, row) }) });
   });
 
-  app.post('/api/docs', async (c) => {
+  app.post('/api/docs', requireAuth(), async (c) => {
     let raw: unknown;
     try { raw = await c.req.json(); } catch { return c.json({ error: 'JSON 본문이 필요해요.' }, 400); }
     const v = validate(createDocSchema, raw);
@@ -47,16 +60,7 @@ export function registerDocRoutes(app: Hono) {
     const row = getDocById(id);
     if (!row) return c.json({ error: '문서를 찾을 수 없어요.' }, 404);
     if (isDocLocked(c, row)) return c.json({ history: [], locked: true });
-    const history = getDocHistory(id).map((h) => ({
-      id: h.id,
-      action: h.action,
-      changes: h.changes,
-      diff: h.diff ?? null,
-      revisionId: h.revision_id ?? null,
-      at: h.at,
-      timeAgo: timeAgo(h.at),
-      user: h.user_name ? { id: h.user_id ?? null, name: h.user_name, username: h.user_username ?? '', avatar: h.user_avatar, primary_group: h.user_primary_group ? { id: h.user_primary_group_id!, name: h.user_primary_group } : null } : null,
-    }));
+    const history = getDocHistory(id).map(serializeHistory);
     return c.json({ history });
   });
 
@@ -73,11 +77,7 @@ export function registerDocRoutes(app: Hono) {
     if (!v.success) return c.json({ error: v.error }, 400);
     recordHistory(id, uid, v.data.action, v.data.changes);
     publishEvent('history', { docId: id });
-    return c.json({ history: getDocHistory(id).map((h) => ({
-      id: h.id, action: h.action, changes: h.changes, diff: h.diff ?? null, revisionId: h.revision_id ?? null, at: h.at,
-      timeAgo: timeAgo(h.at),
-      user: h.user_name ? { id: h.user_id ?? null, name: h.user_name, username: h.user_username ?? '', avatar: h.user_avatar, primary_group: h.user_primary_group ? { id: h.user_primary_group_id!, name: h.user_primary_group } : null } : null,
-    })) });
+    return c.json({ history: getDocHistory(id).map(serializeHistory) });
   });
 
   app.put('/api/docs/:id/history/:historyId', requireAuth(), async (c) => {
@@ -101,11 +101,7 @@ export function registerDocRoutes(app: Hono) {
     const changed = updateHistoryEntry(historyId, v.data.changes);
     if (!changed) return c.json({ error: '이력을 찾을 수 없어요.' }, 404);
     publishEvent('history', { docId: id });
-    return c.json({ history: getDocHistory(id).map((h) => ({
-      id: h.id, action: h.action, changes: h.changes, diff: h.diff ?? null, revisionId: h.revision_id ?? null, at: h.at,
-      timeAgo: timeAgo(h.at),
-      user: h.user_name ? { id: h.user_id ?? null, name: h.user_name, username: h.user_username ?? '', avatar: h.user_avatar, primary_group: h.user_primary_group ? { id: h.user_primary_group_id!, name: h.user_primary_group } : null } : null,
-    })) });
+    return c.json({ history: getDocHistory(id).map(serializeHistory) });
   });
 
   app.post('/api/docs/:id/rollback', requireAdmin('롤백은 관리자만 가능해요.'), async (c) => {
@@ -187,7 +183,7 @@ export function registerDocRoutes(app: Hono) {
       return c.json({ error: '비밀번호가 맞지 않아요.' }, 401);
     }
     const token = signDocAuthToken(id, uid ?? 0, getSessionSecret());
-    c.header('Set-Cookie', `doc_auth_${id}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 30}`);
+    c.header('Set-Cookie', `doc_auth_${id}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax${isSecureRequest(c) ? '; Secure' : ''}; Max-Age=${60 * 60 * 24 * 30}`);
     publishEvent('docs', { docId: id });
     return c.json({ doc: serialize(row) });
   });
@@ -219,7 +215,7 @@ export function registerDocRoutes(app: Hono) {
     if (!updated) return c.json({ error: '비밀번호 설정에 실패했어요.' }, 500);
     // 설정자인 경우(누구든) 본인을 해금시킨다
     const token = signDocAuthToken(id, uid, getSessionSecret());
-    c.header('Set-Cookie', `doc_auth_${id}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 30}`);
+    c.header('Set-Cookie', `doc_auth_${id}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax${isSecureRequest(c) ? '; Secure' : ''}; Max-Age=${60 * 60 * 24 * 30}`);
     return c.json({ doc: serialize(updated) });
   });
 
@@ -239,24 +235,34 @@ export function registerDocRoutes(app: Hono) {
     const updated = setDocPassword(id, null);
     if (!updated) return c.json({ error: '비밀번호 삭제에 실패했어요.' }, 500);
     const token = signDocAuthToken(id, uid, getSessionSecret());
-    c.header('Set-Cookie', `doc_auth_${id}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 30}`);
+    c.header('Set-Cookie', `doc_auth_${id}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax${isSecureRequest(c) ? '; Secure' : ''}; Max-Age=${60 * 60 * 24 * 30}`);
     return c.json({ doc: serialize(updated) });
   });
 
-  app.delete('/api/docs/:id', requireAdmin('문서 삭제는 관리자만 할 수 있어요.'), (c) => {
+  app.delete('/api/docs/:id', requireAuth(), (c) => {
     const id = Number(c.req.param('id'));
     if (!Number.isInteger(id) || id <= 0) return c.json({ error: '잘못된 문서 id예요.' }, 400);
+    const uid = c.get('userId')!;
+    const user = c.get('user');
     const row = getDocById(id);
     if (!row) return c.json({ error: '문서를 찾을 수 없어요.' }, 404);
+    const isAdmin = user?.role === '관리자';
+    if (row.author_id !== uid && !isAdmin) return c.json({ error: '본인이 작성한 문서만 삭제할 수 있어요.' }, 403);
     const ok = deleteDoc(id);
     if (!ok) return c.json({ error: '문서 삭제에 실패했어요.' }, 500);
     try { triggerCleanupOnDelete(); } catch { /* 정리 실패는 무시 */ }
     return c.json({ ok: true });
   });
 
-  app.put('/api/docs/:id', async (c) => {
+  app.put('/api/docs/:id', requireAuth(), async (c) => {
     const id = Number(c.req.param('id'));
     if (!Number.isInteger(id) || id <= 0) return c.json({ error: '잘못된 문서 id예요.' }, 400);
+    const uid = c.get('userId')!;
+    const user = c.get('user');
+    const existing = getDocById(id);
+    if (!existing) return c.json({ error: '문서를 찾을 수 없어요.' }, 404);
+    const isAdmin = user?.role === '관리자';
+    if (existing.author_id !== uid && !isAdmin) return c.json({ error: '본인이 작성한 문서만 수정할 수 있어요.' }, 403);
     let raw: unknown;
     try { raw = await c.req.json(); } catch { return c.json({ error: 'JSON 본문이 필요해요.' }, 400); }
     const v = validate(updateDocSchema, raw);

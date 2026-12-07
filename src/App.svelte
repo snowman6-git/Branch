@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { House, FileText, CircleEllipsis, Menu, Search, X, Lock, MessageSquare, GraduationCap, ListChecks, HardDrive, Clock, Gauge, Users, Bell } from 'lucide-svelte';
+  import { House, FileText, CircleEllipsis, Search, X, MessageSquare, GraduationCap, ListChecks, HardDrive, Clock, Gauge, Users, Bell } from 'lucide-svelte';
   import ProfileFoot from './lib/components/ProfileFoot.svelte';
   import { fade, fly } from 'svelte/transition';
   import { onMount } from 'svelte';
@@ -22,6 +22,7 @@
   import GlobalBanner from './lib/components/GlobalBanner.svelte';
   import AnnouncementsModal from './lib/components/AnnouncementsModal.svelte';
   import GuestGate from './lib/components/GuestGate.svelte';
+  import AdminGate from './lib/components/AdminGate.svelte';
   import Toast from './lib/components/Toast.svelte';
   import LinkModal from './lib/components/LinkModal.svelte';
   import { classifyLink, normalizeLink } from './lib/linkGuard';
@@ -266,6 +267,7 @@
       visibility: d.visibility,
       groups: d.groups ?? [],
       locked: false,
+      version: 1,
     };
   }
 
@@ -315,17 +317,20 @@
   let drawerOpen = $state(false);
   function openDrawer() { drawerOpen = true; }
   function closeDrawer() { drawerOpen = false; }
-  function goHomeM() { closeDrawer(); goHome(); }
-  function goMyDocsM() { closeDrawer(); goMyDocs(); }
-  function goProfileM() { closeDrawer(); goProfile(); }
-  function goTutorialM() { closeDrawer(); goTutorial(); }
-  function goPatchNotesM() { closeDrawer(); goPatchNotes(); }
-  function goFeedbackM() { closeDrawer(); goFeedback(); }
-  function goNotificationsM() { closeDrawer(); goNotifications(); }
-  function goAdminStatsM() { closeDrawer(); goAdminStats(); }
-  function goAdminPendingM() { closeDrawer(); goAdminPending(); }
-  function goAdminRateLimitM() { closeDrawer(); goAdminRateLimit(); }
-  function goAdminGroupsM() { closeDrawer(); goAdminGroups(); }
+  const drawerNav = [
+    { key: 'home', label: '홈', icon: House, view: 'home', action: goHome, active: (v: View) => v === 'home' || v === 'doc' },
+    { key: 'my-docs', label: '내 문서', icon: FileText, view: 'my-docs', action: goMyDocs, active: (v: View) => v === 'my-docs' },
+    { key: 'tutorial', label: '튜토리얼', icon: GraduationCap, view: 'tutorial', action: goTutorial, active: (v: View) => v === 'tutorial' },
+    { key: 'patchnotes', label: '패치노트', icon: ListChecks, view: 'patchnotes', action: goPatchNotes, active: (v: View) => v === 'patchnotes' },
+    { key: 'feedback', label: '피드백', icon: MessageSquare, view: 'feedback', action: goFeedback, active: (v: View) => v === 'feedback' },
+    { key: 'notifications', label: '알림', icon: Bell, view: 'notifications', action: goNotifications, active: (v: View) => v === 'notifications' },
+  ];
+  const drawerAdmin = [
+    { key: 'admin-stats', label: '서버 통계', icon: HardDrive, view: 'admin-stats' as View, action: goAdminStats },
+    { key: 'admin-pending', label: '가입 승인', icon: Clock, view: 'admin-pending' as View, action: goAdminPending },
+    { key: 'admin-ratelimit', label: '레이트리밋', icon: Gauge, view: 'admin-ratelimit' as View, action: goAdminRateLimit },
+    { key: 'admin-groups', label: '그룹 관리', icon: Users, view: 'admin-groups' as View, action: goAdminGroups },
+  ];
 
   // ---- 링크 클릭 가로채기 ----
   function handleLinkClick(e: MouseEvent) {
@@ -477,6 +482,7 @@
 
   // ---- derived ----
   const draftDoc = $derived(pendingDraft ? buildDraftDoc(pendingDraft) : null);
+  const tutorialDoc = $derived(docByTitle('브랜치 튜토리얼'));
   const currentDocData = $derived(draftDoc ?? docByTitle(currentDoc));
 
   const authed = $derived(store.me != null && store.me.status === 'approved');
@@ -663,7 +669,6 @@
                 onSaveDraft={pendingDraft ? handleSaveDraft : undefined}
                 onCancelDraft={pendingDraft ? handleCancelDraft : undefined}
                 saveSignal={saveSignal}
-                onBranch={() => openSheet('branch', currentDoc)}
                 onCrumb={(t: string) => goDoc(t)}
                 onDelete={() => goHome()}
                 onRequireLogin={() => requireLogin()}
@@ -690,12 +695,11 @@
             <ProfileView {theme} onThemeToggle={toggleTheme} onDocClick={(t) => goDoc(t)} />
           {/if}
         {:else if view === 'tutorial'}
-          {#if docByTitle('브랜치 튜토리얼')}
+          {#if tutorialDoc}
             {#await import('./lib/components/DocView.svelte') then mod}
               <mod.default
-                doc={docByTitle('브랜치 튜토리얼')}
+                doc={tutorialDoc}
                 saveSignal={saveSignal}
-                onBranch={() => openSheet('branch', '브랜치 튜토리얼')}
                 onCrumb={() => goTutorial()}
                 onDelete={() => goHome()}
                 onRequireLogin={() => requireLogin()}
@@ -719,45 +723,29 @@
             <NotificationsView onUnreadChange={(n) => (unreadCount = n)} />
           {/if}
         {:else if view === 'admin-stats'}
-          {#if guest}
-            <GuestGate message="서버 통계는 로그인한 관리자만 볼 수 있어요." onLogin={() => (authModalOpen = true)} />
-          {:else if !isAdmin}
-            <div class="guest-gate"><Lock size={26} strokeWidth={2} aria-hidden="true"/><h2>관리자 전용</h2><p>서버 통계는 관리자만 볼 수 있어요.</p></div>
-          {:else}
+          <AdminGate guest={guest} isAdmin={isAdmin} message="서버 통계는 로그인한 관리자만 볼 수 있어요." adminMessage="서버 통계는 관리자만 볼 수 있어요." onLogin={() => (authModalOpen = true)}>
             {#await import('./lib/components/admin/AdminStats.svelte') then mod}
               <mod.default />
             {/await}
-          {/if}
+          </AdminGate>
         {:else if view === 'admin-pending'}
-          {#if guest}
-            <GuestGate message="가입 승인은 로그인한 관리자만 볼 수 있어요." onLogin={() => (authModalOpen = true)} />
-          {:else if !isAdmin}
-            <div class="guest-gate"><Lock size={26} strokeWidth={2} aria-hidden="true"/><h2>관리자 전용</h2><p>가입 승인은 관리자만 볼 수 있어요.</p></div>
-          {:else}
+          <AdminGate guest={guest} isAdmin={isAdmin} message="가입 승인은 로그인한 관리자만 볼 수 있어요." adminMessage="가입 승인은 관리자만 볼 수 있어요." onLogin={() => (authModalOpen = true)}>
             {#await import('./lib/components/admin/AdminPending.svelte') then mod}
               <mod.default />
             {/await}
-          {/if}
+          </AdminGate>
         {:else if view === 'admin-ratelimit'}
-          {#if guest}
-            <GuestGate message="레이트리밋 설정은 로그인한 관리자만 볼 수 있어요." onLogin={() => (authModalOpen = true)} />
-          {:else if !isAdmin}
-            <div class="guest-gate"><Lock size={26} strokeWidth={2} aria-hidden="true"/><h2>관리자 전용</h2><p>레이트리밋 설정은 관리자만 볼 수 있어요.</p></div>
-          {:else}
+          <AdminGate guest={guest} isAdmin={isAdmin} message="레이트리밋 설정은 로그인한 관리자만 볼 수 있어요." adminMessage="레이트리밋 설정은 관리자만 볼 수 있어요." onLogin={() => (authModalOpen = true)}>
             {#await import('./lib/components/admin/AdminRateLimit.svelte') then mod}
               <mod.default />
             {/await}
-          {/if}
+          </AdminGate>
         {:else if view === 'admin-groups'}
-          {#if guest}
-            <GuestGate message="그룹 관리는 로그인한 관리자만 볼 수 있어요." onLogin={() => (authModalOpen = true)} />
-          {:else if !isAdmin}
-            <div class="guest-gate"><Lock size={26} strokeWidth={2} aria-hidden="true"/><h2>관리자 전용</h2><p>그룹 관리는 관리자만 볼 수 있어요.</p></div>
-          {:else}
+          <AdminGate guest={guest} isAdmin={isAdmin} message="그룹 관리는 로그인한 관리자만 볼 수 있어요." adminMessage="그룹 관리는 관리자만 볼 수 있어요." onLogin={() => (authModalOpen = true)}>
             {#await import('./lib/components/admin/AdminGroups.svelte') then mod}
               <mod.default />
             {/await}
-          {/if}
+          </AdminGate>
         {:else}
           <HomeView onNewDoc={() => openSheet('new')} onSearch={openSearch} onDocClick={(t: string) => goDoc(t)} />
         {/if}
@@ -800,33 +788,15 @@
       <span class="kbd">⌘K</span>
     </button>
     <nav class="menu">
-      <button class="menu-item" class:active={view === 'home' || view === 'doc'} type="button" onclick={goHomeM}>
-        <House size={15} strokeWidth={2.2}/>
-        <span>홈</span>
-      </button>
-      <button class="menu-item" class:active={view === 'my-docs'} type="button" onclick={goMyDocsM}>
-        <FileText size={15} strokeWidth={2.2}/>
-        <span>내 문서</span>
-      </button>
-      <button class="menu-item" class:active={view === 'tutorial'} type="button" onclick={goTutorialM}>
-        <GraduationCap size={15} strokeWidth={2.2}/>
-        <span>튜토리얼</span>
-      </button>
-      <button class="menu-item" class:active={view === 'patchnotes'} type="button" onclick={goPatchNotesM}>
-        <ListChecks size={15} strokeWidth={2.2}/>
-        <span>패치노트</span>
-      </button>
-      <button class="menu-item" class:active={view === 'feedback'} type="button" onclick={goFeedbackM}>
-        <MessageSquare size={15} strokeWidth={2.2}/>
-        <span>피드백</span>
-      </button>
-      <button class="menu-item" class:active={view === 'notifications'} type="button" onclick={goNotificationsM} aria-label={`알림${unreadCount ? ` ${unreadCount}건 읽지 않음` : ''}`}>
-        <Bell size={15} strokeWidth={2.2}/>
-        <span class="menu-label">알림</span>
-        {#if unreadCount && unreadCount > 0}
-          <span class="menu-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
-        {/if}
-      </button>
+      {#each drawerNav as item (item.key)}
+        <button class="menu-item" class:active={item.active(view)} type="button" onclick={() => { closeDrawer(); item.action(); }} aria-label={item.key === 'notifications' ? `알림${unreadCount ? ` ${unreadCount}건 읽지 않음` : ''}` : undefined}>
+          <item.icon size={15} strokeWidth={2.2}/>
+          <span class="menu-label">{item.label}</span>
+          {#if item.key === 'notifications' && unreadCount > 0}
+            <span class="menu-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
+          {/if}
+        </button>
+      {/each}
       <button class="menu-item placeholder" type="button" disabled>
         <CircleEllipsis size={15} strokeWidth={2.2}/>
         <span>···(추가)</span>
@@ -834,26 +804,16 @@
       {#if isAdmin}
         <div class="admin-section" aria-label="관리자">
           <div class="admin-section-label">관리자</div>
-          <button class="menu-item admin-item" class:active={view === 'admin-stats'} type="button" onclick={goAdminStatsM}>
-            <HardDrive size={15} strokeWidth={2.2}/>
-            <span>서버 통계</span>
-          </button>
-          <button class="menu-item admin-item" class:active={view === 'admin-pending'} type="button" onclick={goAdminPendingM}>
-            <Clock size={15} strokeWidth={2.2}/>
-            <span>가입 승인</span>
-          </button>
-          <button class="menu-item admin-item" class:active={view === 'admin-ratelimit'} type="button" onclick={goAdminRateLimitM}>
-            <Gauge size={15} strokeWidth={2.2}/>
-            <span>레이트리밋</span>
-          </button>
-          <button class="menu-item admin-item" class:active={view === 'admin-groups'} type="button" onclick={goAdminGroupsM}>
-            <Users size={15} strokeWidth={2.2}/>
-            <span>그룹 관리</span>
-          </button>
+          {#each drawerAdmin as item (item.key)}
+            <button class="menu-item admin-item" class:active={view === item.view} type="button" onclick={() => { closeDrawer(); item.action(); }}>
+              <item.icon size={15} strokeWidth={2.2}/>
+              <span>{item.label}</span>
+            </button>
+          {/each}
         </div>
       {/if}
     </nav>
-    <ProfileFoot name={drawerName} initial={drawerInitial} avatar={drawerAvatar} role={drawerRole} primaryGroupName={drawerPrimaryGroupName} onClick={goProfileM} />
+    <ProfileFoot name={drawerName} initial={drawerInitial} avatar={drawerAvatar} role={drawerRole} primaryGroupName={drawerPrimaryGroupName} onClick={() => { closeDrawer(); goProfile(); }} />
   </aside>
 {/if}
 

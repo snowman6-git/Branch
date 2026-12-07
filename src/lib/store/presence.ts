@@ -1,6 +1,8 @@
+import { store } from './state.svelte';
 import type { PresenceUser, EditRequestEvent, EditResponseEvent, TypingEvent, Delta } from './types';
 
 // ---- 라이브 투게더 presence (WebSocket) ----
+const myId = () => store.me?.id ?? 0;
 const presenceByDoc = new Map<number, PresenceUser[]>();
 let presenceWs: WebSocket | null = null;
 let presenceDocId: number | null = null;
@@ -32,26 +34,26 @@ let lastEditing = false;
 export function sendEditingState(docId: number, editing: boolean): void {
   lastEditing = editing;
   try {
-    presenceWs?.send(JSON.stringify({ type: 'editing', docId, userId: 0, userName: '', editing }));
+    presenceWs?.send(JSON.stringify({ type: 'editing', docId, userId: myId(), userName: '', editing }));
   } catch { /* ignore */ }
 }
 
 export function sendEditRequest(docId: number, userName: string): void {
   try {
-    presenceWs?.send(JSON.stringify({ type: 'edit_request', docId, userId: 0, userName }));
+    presenceWs?.send(JSON.stringify({ type: 'edit_request', docId, userId: myId(), userName }));
   } catch { /* ignore */ }
 }
 
 export function sendEditResponse(docId: number, accept: boolean, requesterId: number, userName: string): void {
   try {
-    presenceWs?.send(JSON.stringify({ type: 'edit_response', docId, userId: 0, userName, accept, requesterId }));
+    presenceWs?.send(JSON.stringify({ type: 'edit_response', docId, userId: myId(), userName, accept, requesterId }));
   } catch { /* ignore */ }
 }
 
 export function sendTyping(docId: number, userName: string, delta: Delta | null, cursor?: number, fullDraft?: string): void {
   try {
     presenceWs?.send(JSON.stringify({
-      type: 'typing', docId, userId: 0, userName,
+      type: 'typing', docId, userId: myId(), userName,
       delta, cursor: cursor ?? null,
       fullDraft: fullDraft ?? null,
     }));
@@ -127,14 +129,14 @@ export function startPresence(docId: number, userName: string): void {
   const ws = presenceWs;
   presenceWs.onopen = () => {
     // 즉시 ping해서 서버에 연결 확인
-    try { ws.send(JSON.stringify({ type: 'ping', docId, userId: 0, userName })); } catch { /* ignore */ }
+    try { ws.send(JSON.stringify({ type: 'ping', docId, userId: myId(), userName })); } catch { /* ignore */ }
     // 10초마다 ping
     if (presencePingTimer) clearInterval(presencePingTimer);
     presencePingTimer = setInterval(() => {
-      try { ws.send(JSON.stringify({ type: 'ping', docId, userId: 0, userName })); } catch { /* ignore */ }
+      try { ws.send(JSON.stringify({ type: 'ping', docId, userId: myId(), userName })); } catch { /* ignore */ }
     }, 10_000);
     // 재연결 — 편집 상태 복원 후 재전송
-    try { ws.send(JSON.stringify({ type: 'editing', docId, userId: 0, userName: '', editing: lastEditing })); } catch { /* ignore */ }
+    try { ws.send(JSON.stringify({ type: 'editing', docId, userId: myId(), userName: '', editing: lastEditing })); } catch { /* ignore */ }
   };
   presenceWs.onclose = () => {
     if (presencePingTimer) clearInterval(presencePingTimer);
@@ -157,7 +159,7 @@ export function stopPresence(): void {
   if (presenceWs) {
     try {
       if (presenceWs.readyState === 1) {
-        presenceWs.send(JSON.stringify({ type: 'leave', docId: presenceDocId, userId: 0, userName: '' }));
+        presenceWs.send(JSON.stringify({ type: 'leave', docId: presenceDocId, userId: myId(), userName: '' }));
       }
       presenceWs.close();
     } catch { /* ignore */ }

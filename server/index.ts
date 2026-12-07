@@ -3,7 +3,8 @@ import { serve } from 'bun';
 import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { SSEData, subscribeEvents } from './events';
-import { checkRateLimit, getClientIp, categoryFor, isExcludedIp } from './ratelimit';
+import { checkRateLimit, getClientIp, categoryFor, isExcludedIp, setSocketIp } from './ratelimit';
+import { resolveUserId } from './lib/session';
 import { recordRequest } from './logger';
 import { deleteExpiredSessions } from './db';
 import { metaForPath, injectMeta } from './lib/meta';
@@ -27,6 +28,9 @@ import {
   trackConnection, untrackConnection, fetchSessionUser, broadcastPresence, prunePresenceInterval,
 } from './lib/presence-ws';
 import { COOKIE_NAME } from './constants';
+import { getDocById } from './db';
+import { getUserById } from './db';
+import { isDocLocked } from './lib/helpers';
 
 const app = new Hono();
 
@@ -78,6 +82,15 @@ app.use('*', async (c, next) => {
     if (!origin && referer && !allowed.test(referer)) {
       return c.json({ error: '허용되지 않은 Referer예요.' }, 403);
     }
+  } else {
+    // Origin/Referer 없음 — 로컬 개발 허용, 그 외에는 쿠키 세션 검증 후 통과
+    const ip = getClientIp(c);
+    if (ip !== '127.0.0.1' && ip !== '::1') {
+      const uid = resolveUserId(c.req.header('cookie') ?? '');
+      if (!uid) {
+        return c.json({ error: '허용되지 않은 요청이에요.' }, 403);
+      }
+    }
   }
   await next();
 });
@@ -96,6 +109,8 @@ app.get('/api/events', (c) => {
     start(controller) {
       const send = (data: SSEData) => {
         if (data.type === 'pending' && !isAdmin) return; // 승인 이벤트 — 관리자만
+        // 알림 이벤트 — 수신자만 수신 (알림 본문 유출 방지)
+        if (data.type === 'notification' && data.notification && data.notification.user_id !== user?.id) return;
         try {
           controller.enqueue(encoder.encode(`event: change\ndata: ${JSON.stringify(data)}\n\n`));
         } catch { /* 끊긴 연결 — 정리 중 */ }
@@ -274,6 +289,7 @@ const server = serve({
   port,
   idleTimeout: 120,
   fetch(req, srv) {
+    setSocketIp(srv.requestIP(req)?.address ?? null);
     // WebSocket upgrade — presence 채널
     const url = new URL(req.url);
     if (url.pathname === '/api/ws') {
@@ -288,6 +304,19 @@ const server = serve({
         // 식별 불가 — 명확한 401
         return new Response(JSON.stringify({ error: '로그인이 필요해요.' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
       }
+      // 잠긴 문서 접근 차단 — 게스트/비멤버는 접속 불가
+      const docRow = getDocById(docId);
+      if (!docRow) {
+        return new Response(JSON.stringify({ error: '문서를 찾을 수 없어요.' }), { status: 404, headers: { 'Content-Type': 'application/json' } });
+      }
+      const wsUser = session.guest ? null : (session.userId ? getUserById(session.userId) : null);
+      const wsCtx = {
+        req: { header: (n: string) => req.headers.get(n) ?? undefined },
+        get: (key: string) => key === 'user' ? wsUser : key === 'userId' ? session.userId : undefined,
+      };
+      if (isDocLocked(wsCtx as any, docRow)) {
+        return new Response(JSON.stringify({ error: '잠긴 문서예요.' }), { status: 403, headers: { 'Content-Type': 'application/json' } });
+      }
       // 게스트 어택 보호 — IP당 게스트 연결 제한 (세션 없는 연결)
       if (session.guest) {
         const g = guestConnCount(ip ?? '');
@@ -295,7 +324,7 @@ const server = serve({
           return new Response(JSON.stringify({ error: '게스트 연결 수를 초과했어요.' }), { status: 429, headers: { 'Content-Type': 'application/json' } });
         }
       }
-      const upgraded = srv.upgrade(req, { data: { docId, userId: session.userId, userName: session.name, userAvatar: session.avatar, guest: session.guest, ip: session.ip } });
+      const upgraded = srv.upgrade(req, { data: { docId, userId: session.userId, userName: session.name, userAvatar: session.avatar, guest: session.guest, ip: session.ip, cookie: req.headers.get('cookie') ?? '' } });
       if (upgraded) return;
       return new Response('WebSocket upgrade failed', { status: 500 });
     }
@@ -387,13 +416,22 @@ const server = serve({
         if (msg.type === 'typing') {
           // 실시간 타이핑 — 같은 문서의 다른 사람들에게 브로드캐스트
           // delta/fullDraft 유효성 검증 + 크기 상한 — 거대 본문 브로드캐스트 방지
+          // 잠긴 문서는 fullDraft 브로드캐스트 금지 (본문 유출 방지)
+          const docRow = getDocById(docId);
+          if (!docRow) return;
+          const wsUser = userId ? getUserById(userId) : null;
+          const wsCtx = {
+            req: { header: (n: string) => n === 'cookie' ? (ws.data?.cookie ?? '') : undefined },
+            get: (key: string) => key === 'user' ? wsUser : key === 'userId' ? userId : undefined,
+          };
+          const locked = isDocLocked(wsCtx as any, docRow);
           const delta = (msg.delta && typeof msg.delta === 'object'
             && typeof msg.delta.start === 'number' && typeof msg.delta.end === 'number'
             && typeof msg.delta.insert === 'string'
             && msg.delta.insert.length <= 2048)
             ? { start: Math.max(0, Math.floor(msg.delta.start)), end: Math.max(0, Math.floor(msg.delta.end)), insert: msg.delta.insert }
             : null;
-          const fullDraft = typeof msg.fullDraft === 'string' ? msg.fullDraft : null;
+          const fullDraft = locked ? null : (typeof msg.fullDraft === 'string' ? msg.fullDraft : null);
           if (fullDraft && fullDraft.length > 65_536) return;
           if (!delta && !fullDraft) return;
           const cursor = typeof msg.cursor === 'number' ? msg.cursor : null;

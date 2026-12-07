@@ -5,3 +5,4 @@ data/
 *.db-journal
 .DS_Store
 .pi/
+Clua_계정.md

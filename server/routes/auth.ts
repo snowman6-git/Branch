@@ -30,8 +30,8 @@ export function registerAuthRoutes(app: Hono) {
     try { raw = await c.req.json(); } catch { return c.json({ error: 'JSON 본문이 필요해요.' }, 400); }
     const v = validate(signupSchema, raw);
     if (!v.success) return c.json({ error: v.error }, 400);
-    const { username, name, password, role, keep } = v.data;
-    const result = createUser({ username, name, password_hash: await hashPassword(password), role });
+    const { username, name, password, keep } = v.data;
+    const result = createUser({ username, name, password_hash: await hashPassword(password) });
     if ('error' in result) return c.json({ error: result.error }, result.status as 400 | 409);
     setSessionCookie(c, result.user.id, keep ?? true);
     publishEvent('pending');

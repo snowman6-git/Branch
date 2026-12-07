@@ -3,9 +3,10 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { UPLOADS_DIR, EXT_BY_MIME, MIME_BY_EXT, sniffImageMime } from '../lib/uploads';
+import { requireAuth } from '../lib/session';
 
 export function registerUploadRoutes(app: Hono) {
-  app.post('/api/uploads', async (c) => {
+  app.post('/api/uploads', requireAuth(), async (c) => {
     let form: FormData;
     try { form = await c.req.formData(); } catch { return c.json({ error: 'multipart 형식이 필요해요.' }, 400); }
     const file = form.get('file');
@@ -15,7 +16,7 @@ export function registerUploadRoutes(app: Hono) {
     const buffer = Buffer.from(await file.arrayBuffer());
     const sniffed = sniffImageMime(buffer);
     if (!sniffed || !EXT_BY_MIME[sniffed]) {
-      return c.json({ error: '파일 내용이 지원하지 않는 이미지 형식이에요 (PNG/JPEG/GIF/WebP/SVG).' }, 400);
+      return c.json({ error: '파일 내용이 지원하지 않는 이미지 형식이에요 (PNG/JPEG/GIF/WebP).' }, 400);
     }
     const ext = EXT_BY_MIME[sniffed];
     mkdirSync(UPLOADS_DIR, { recursive: true });
@@ -32,11 +33,14 @@ export function registerUploadRoutes(app: Hono) {
     const ext = filename.split('.').pop() ?? '';
     const contentType = MIME_BY_EXT[ext] ?? 'application/octet-stream';
     const body = readFileSync(filePath);
-    return new Response(body, {
-      headers: {
-        'content-type': contentType,
-        'cache-control': 'public, max-age=86400',
-      },
-    });
+    const headers: Record<string, string> = {
+      'content-type': contentType,
+      'cache-control': 'public, max-age=86400',
+    };
+    if (ext === 'svg') {
+      headers['content-disposition'] = 'attachment';
+      headers['content-security-policy'] = "script-src 'none'";
+    }
+    return new Response(body, { headers });
   });
 }

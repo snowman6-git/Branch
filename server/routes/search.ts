@@ -9,7 +9,7 @@ export function registerSearchRoutes(app: Hono) {
 
   app.get('/api/docs', (c) => {
     const summary = c.req.query('summary') === 'true';
-    return c.json({ docs: listDocs().map((r) => serialize(r, { locked: isDocLocked(c, r), summary })) });
+    return c.json({ docs: listDocs({ summary }).map((r) => serialize(r, { locked: isDocLocked(c, r), summary })) });
   });
 
   app.get('/api/stats', (c) => c.json(stats()));

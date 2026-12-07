@@ -80,7 +80,7 @@
         <input
           type="text"
           lang="en"
-          inputmode="latin"
+          inputmode="text"
           bind:value={username}
           placeholder="아이디"
           autocomplete="username"

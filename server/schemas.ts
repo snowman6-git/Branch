@@ -14,7 +14,6 @@ export const signupSchema = z.object({
   username,
   name,
   password,
-  role: z.enum(['관리자', '사용자']).optional(),
   keep: z.boolean().optional(),
 });
 

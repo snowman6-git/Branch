@@ -229,7 +229,7 @@
             <input
               type="text"
               lang="en"
-              inputmode="latin"
+              inputmode="text"
               bind:value={username}
               placeholder="영문/숫자/_/-"
               autocomplete="username"

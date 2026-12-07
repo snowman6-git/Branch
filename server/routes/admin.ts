@@ -12,15 +12,17 @@ export function registerAdminRoutes(app: Hono) {
   app.put('/api/admin/users/:id/role', requireAuth(), async (c) => {
     const id = Number(c.req.param('id'));
     if (!Number.isInteger(id) || id <= 0) return c.json({ error: '잘못된 사용자 id예요.' }, 400);
-    const uid = c.get('userId')!;
     const user = c.get('user');
-    const isAdmin = user?.role === '관리자';
-    const isSelf = id === uid;
-    if (!isAdmin && !isSelf) return c.json({ error: '역할 변경은 관리자만 가능해요.' }, 403);
+    const isAdmin = user?.role === '관리자' && user?.status === 'approved';
+    if (!isAdmin) return c.json({ error: '역할 변경은 관리자만 가능해요.' }, 403);
     let raw: unknown;
     try { raw = await c.req.json(); } catch { return c.json({ error: 'JSON 본문이 필요해요.' }, 400); }
     const v = validate(setRoleSchema, raw);
     if (!v.success) return c.json({ error: v.error }, 400);
+    // 자기 자신을 사용자로 강등 방지 — 마지막 관리자 잠김 방지
+    if (id === user?.id && v.data.role !== '관리자') {
+      return c.json({ error: '자기 자신을 사용자로 강등할 수 없어요.' }, 400);
+    }
     const updated = updateUserRole(id, v.data.role);
     if (!updated) return c.json({ error: '사용자를 찾을 수 없어요.' }, 404);
     publishEvent('users', { userId: id });

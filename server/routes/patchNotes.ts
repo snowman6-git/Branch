@@ -1,14 +1,14 @@
 import type { Hono } from 'hono';
 import { listPatchNotes, createPatchNote, deletePatchNote } from '../db';
 import { createPatchNoteSchema, validate } from '../schemas';
-import { requireAuth } from '../lib/session';
+import { requireAuth, requireAdmin } from '../lib/session';
 
 export function registerPatchNoteRoutes(app: Hono) {
   app.get('/api/patch-notes', requireAuth(), (c) => {
     return c.json({ patchNotes: listPatchNotes() });
   });
 
-  app.post('/api/patch-notes', requireAuth(), async (c) => {
+  app.post('/api/patch-notes', requireAdmin(), async (c) => {
     const uid = c.get('userId')!;
     let raw: unknown;
     try { raw = await c.req.json(); } catch { return c.json({ error: 'JSON 본문이 필요해요.' }, 400); }
@@ -19,7 +19,7 @@ export function registerPatchNoteRoutes(app: Hono) {
     return c.json({ patchNote: row }, 201);
   });
 
-  app.delete('/api/patch-notes/:id', requireAuth(), async (c) => {
+  app.delete('/api/patch-notes/:id', requireAdmin(), async (c) => {
     const id = Number(c.req.param('id'));
     if (!Number.isInteger(id) || id <= 0) return c.json({ error: '잘못된 패치노트 id예요.' }, 400);
     const uid = c.get('userId')!;

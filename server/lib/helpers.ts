@@ -16,27 +16,29 @@ export function timeAgo(iso: string): string {
 }
 
 export function serialize(row: DocRow, opts?: { locked?: boolean; summary?: boolean }) {
-  const groups = row.visibility === 'members' ? getDocGroups(row.id).map((g) => ({ id: g.id, name: g.name })) : [];
-  const body = opts?.summary || opts?.locked ? '' : row.body;
+  const locked = !!opts?.locked;
+  const groups = !locked && row.visibility === 'members' ? getDocGroups(row.id).map((g) => ({ id: g.id, name: g.name })) : [];
+  const body = opts?.summary || locked ? '' : row.body;
   return {
     id: row.id,
     title: row.title,
     type: row.type,
     parent: row.parent_title,
     depth: row.depth,
-    sub: opts?.locked ? '' : row.summary,
-    views: row.views,
+    sub: locked ? '' : row.summary,
+    views: locked ? 0 : row.views,
     updated: timeAgo(row.updated_at),
     created: timeAgo(row.created_at),
     body,
     hasPassword: row.visibility === 'password' && !!row.password_hash,
     visibility: row.visibility ?? 'public',
     groups,
-    locked: !!opts?.locked,
+    locked,
     updatedAt: row.updated_at,
     createdAt: row.created_at,
-    author: row.author_name ?? row.author,
-    authorId: row.author_id,
+    // 잠긴 문서는 작성자/소유자 정보 숨김
+    author: locked ? '' : (row.author_name ?? row.author),
+    authorId: locked ? null : row.author_id,
     version: row.version,
   };
 }
@@ -118,12 +120,20 @@ export function setSessionCookie(c: any, userId: number, keep = true) {
   const tokenHash = createHash('sha256').update(token).digest('hex');
   const expires = new Date(Date.now() + COOKIE_MAX_AGE * 1000).toISOString().replace(/\.\d+Z$/, 'Z');
   createSession(userId, tokenHash, expires);
+  // HTTPS 요청일 때만 Secure (로컬 HTTP 개발 호환)
+  const secure = isSecureRequest(c) ? '; Secure' : '';
   if (keep) {
-    c.header('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE}`);
+    c.header('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax${secure}; Max-Age=${COOKIE_MAX_AGE}`);
   } else {
     // 세션 쿠키 — 브라우저 종료 시 만료 (로그인 유지 해제)
-    c.header('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax`);
+    c.header('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax${secure}`);
   }
+}
+
+export function isSecureRequest(c: any): boolean {
+  const proto = c.req.header('x-forwarded-proto');
+  if (proto) return proto === 'https';
+  try { return new URL(c.req.url).protocol === 'https:'; } catch { return false; }
 }
 
 export function clearSessionCookie(c: any) {

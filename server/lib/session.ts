@@ -47,6 +47,7 @@ export function requireAdmin(message = '관리자만 가능해요.') {
     const user = c.get('user');
     if (!c.get('userId')) return c.json({ error: '로그인이 필요해요.' }, 401);
     if (!user || user.role !== '관리자') return c.json({ error: message }, 403);
+    if (user.status !== 'approved') return c.json({ error: message }, 403);
     await next();
   };
 }

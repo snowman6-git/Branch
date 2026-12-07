@@ -198,7 +198,7 @@
     </div>
 
     <div class="crop-foot">
-      <input bind:this={fileInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" class="crop-file-input" onchange={onPicked} />
+      <input bind:this={fileInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="crop-file-input" onchange={onPicked} />
       <button class="btn btn-ghost" type="button" onclick={pickFile}>
         <Upload size={13} strokeWidth={2.2}/>
         {fileName ? '다른 사진 선택' : '사진 선택'}

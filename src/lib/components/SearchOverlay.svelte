@@ -3,10 +3,8 @@
   import { stripMarkdown } from '../markdown';
   import { Search, GitBranch } from 'lucide-svelte';
   import Badge from './Badge.svelte';
-  import { store, docByTitle } from '../store.svelte';
+  import { store } from '../store.svelte';
   import { highlightText } from '../highlight';
-
-  const searchResults = $derived(store.docs.map((d) => d.title));
 
   let {
     open,
@@ -25,7 +23,7 @@
 
   // 본문 마크다운 → 평문 스니펫 (목차/검색 결과에서 원시 마크다운 노출 방지)
 
-  function snippetOf(doc: NonNullable<ReturnType<typeof docByTitle>>): string {
+  function snippetOf(doc: (typeof store.docs)[number]): string {
     if (!query.trim()) return doc.sub ?? '';
     const body = stripMarkdown(doc.body ?? '');
     const sub = (doc.sub ?? '').replace(/\s+/g, ' ').trim();
@@ -43,9 +41,7 @@
 
   const results = $derived.by(() => {
     const q = query.trim().toLowerCase();
-    return searchResults
-      .map((t) => docByTitle(t))
-      .filter((d): d is NonNullable<typeof d> => !!d && (!q || d.title.toLowerCase().includes(q) || d.sub.toLowerCase().includes(q) || d.body.toLowerCase().includes(q) || (d.parent ?? '').toLowerCase().includes(q)));
+    return store.docs.filter((d) => !q || d.title.toLowerCase().includes(q) || d.sub.toLowerCase().includes(q) || d.body.toLowerCase().includes(q) || (d.parent ?? '').toLowerCase().includes(q));
   });
 
   $effect(() => {
